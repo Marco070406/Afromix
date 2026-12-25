@@ -31,6 +31,7 @@ Le site tourne sur http://localhost:3000. Sans service d'e-mail, les codes de v�
 | `npm run lint` | Lint |
 | `npm run typecheck` | Vérification des types |
 | `npx prisma migrate deploy` | Applique les migrations |
+| `node scripts/use-dev-database.mjs <hôte>` | Branche l'ordinateur sur la base de développement |
 | `node scripts/create-admin.mjs` | Crée un compte administrateur |
 | `node scripts/seed-database.mjs` | Ajoute les données de démonstration |
 
@@ -45,4 +46,12 @@ Le site tourne sur http://localhost:3000. Sans service d'e-mail, les codes de v�
 
 ## Déploiement
 
-Chaque push sur `main` déclenche un déploiement Vercel. Les migrations ne s'appliquent pas automatiquement : lancez `npx prisma migrate deploy` avant un déploiement qui en dépend. La base de développement est la même que celle de production.
+Chaque push sur `main` déclenche un déploiement Vercel. Les migrations ne s'appliquent pas automatiquement : lancez `npx prisma migrate deploy` avant un déploiement qui en dépend.
+
+### Bases de données
+
+Le projet Neon a deux branches : `production` (le site) et `developpement` (une copie, pour les essais). `.env.local` vise `developpement` ; les variables de Vercel visent `production`.
+
+- Brancher un ordinateur sur la copie : `node scripts/use-dev-database.mjs <hôte Neon de la branche>`. Le stockage Vercel Blob est coupé en local en même temps, pour qu'un essai n'efface pas les vrais fichiers.
+- `npx prisma migrate deploy` et les scripts agissent donc sur la copie. Pour migrer la production, définissez `DATABASE_URL_UNPOOLED` avec l'adresse de `production` le temps de la commande.
+- Repartir de données fraîches : « Reset from parent » sur la branche `developpement`, dans la console Neon.
