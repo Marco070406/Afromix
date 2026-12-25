@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { cacheDel } from "@/lib/redis";
 import { Prisma } from "@prisma/client";
+import { reportTargetKey, resolveReportTargets } from "./report-targets";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -184,8 +185,9 @@ export async function listReports(options: ReportListOptions = {}) {
     }),
   ]);
 
+  const targets = await resolveReportTargets(reports);
   return {
-    items: reports,
+    items: reports.map((r) => ({ ...r, target: targets.get(reportTargetKey(r)) ?? null })),
     meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
   };
 }

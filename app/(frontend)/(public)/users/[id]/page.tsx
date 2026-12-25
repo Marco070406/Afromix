@@ -40,6 +40,7 @@ export default async function UserProfilePage({ params }: { params: Promise<{ id
   if (user.artistProfile?.slug) redirect(`/artists/${user.artistProfile.slug}`);
 
   const profile: PublicUserProfile = {
+    id,
     displayName: user.profile?.displayName ?? "Auditeur AfroMix",
     avatarUrl: user.profile?.avatarUrl ?? null,
     bio: user.profile?.bio ?? null,

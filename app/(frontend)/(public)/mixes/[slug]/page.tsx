@@ -31,6 +31,7 @@ import { formatDuration, formatCount, timeAgo, genreLabel, MIX_TYPE_LABELS, cn }
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { MixTracklist } from "@/app/(frontend)/components/player/mix-tracklist";
 import { ShareMixDialog } from "@/app/(frontend)/components/share/share-mix-dialog";
+import { ReportButton } from "@/app/(frontend)/components/reports/report-button";
 import { parseTimeParam, timestamp } from "@/app/(frontend)/lib/time-param";
 
 export default function MixDetailPage() {
@@ -172,6 +173,7 @@ export default function MixDetailPage() {
             <Button variant="secondary" size="icon" onClick={() => setShareOpen(true)} aria-label={tr("Partager", "Share")}>
               <Share2 className="h-5 w-5" />
             </Button>
+            <ReportButton targetType="MIX" targetId={mix.id} targetLabel={mix.title} ownerId={mix.artist.userId} />
           </div>
         </div>
       </div>

@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { mixesApi } from "@/app/(frontend)/lib/api/mixes";
 import { socialApi } from "@/app/(frontend)/lib/api/social";
 import { usePlayer, type PlayerTrack } from "@/app/(frontend)/providers/player-provider";
+import { ReportButton } from "@/app/(frontend)/components/reports/report-button";
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { formatDuration, timeAgo, cn } from "@/app/(frontend)/lib/utils";
 import type { CommentDto, MixDetail } from "@/types/api";
@@ -440,6 +441,12 @@ export function MixCommentsThread({ mix }: MixCommentsThreadProps) {
                     </div>
                   </div>
 
+                  {!isAuthor && (
+                    <span className="ml-auto flex-shrink-0">
+                      <ReportButton compact targetType="COMMENT" targetId={comment.id} targetLabel={comment.content} ownerId={comment.user.id} />
+                    </span>
+                  )}
+
                   {/* Actions for Author / Admin */}
                   {(isAuthor || isAdmin) && !isEditing && (
                     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -594,6 +601,11 @@ export function MixCommentsThread({ mix }: MixCommentsThreadProps) {
                               </span>
                             </div>
 
+                            {!isReplyAuthor && (
+                              <span className="ml-auto flex-shrink-0">
+                                <ReportButton compact targetType="COMMENT" targetId={reply.id} targetLabel={reply.content} ownerId={reply.user.id} />
+                              </span>
+                            )}
                             {(isReplyAuthor || isAdmin) && (
                               <button
                                 onClick={() => {

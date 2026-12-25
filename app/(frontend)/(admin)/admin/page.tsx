@@ -3,16 +3,17 @@
 import Image from "next/image";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Shield, Users, Flag, Calendar, CheckCircle, XCircle, Ban, RotateCcw } from "lucide-react";
+import { Shield, Users, Flag, Calendar, Ban, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { RequireAuth } from "@/app/(frontend)/components/auth/require-auth";
 import { adminApi } from "@/app/(frontend)/lib/api/admin";
+import { AdminReportRow } from "@/app/(frontend)/components/reports/admin-report-row";
 import { eventsApi } from "@/app/(frontend)/lib/api/events";
 import { EventDetailModal } from "@/app/(frontend)/components/events/event-detail-modal";
 import { Button } from "@/app/(frontend)/components/ui/button";
 import { Skeleton } from "@/app/(frontend)/components/ui/skeleton";
 import { EmptyState } from "@/app/(frontend)/components/ui/empty-state";
-import { timeAgo, cn } from "@/app/(frontend)/lib/utils";
+import { cn } from "@/app/(frontend)/lib/utils";
 import type { EventItem } from "@/types/api";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 
@@ -29,16 +30,6 @@ export default function AdminPage() {
     queryKey: ["admin-reports", reportStatus],
     queryFn: () => adminApi.listReports({ status: reportStatus, page: 1 }),
     enabled: tab === "reports",
-  });
-
-  const processReportMutation = useMutation({
-    mutationFn: ({ id, status, note }: { id: string; status: "REVIEWED" | "DISMISSED" | "ACTION_TAKEN"; note?: string }) =>
-      adminApi.processReport(id, status, note),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin-reports"] });
-      toast.success(tr("Signalement traité", "Report handled"));
-    },
-    onError: () => toast.error(tr("Impossible de traiter le signalement", "Could not handle the report")),
   });
 
   // Users
@@ -113,38 +104,7 @@ export default function AdminPage() {
               <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}</div>
             ) : reports.length > 0 ? (
               <div className="space-y-2">
-                {reports.map((report) => (
-                  <div key={report.id} className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.05]">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/20">{report.targetType}</span>
-                          <span className="text-xs text-zinc-500">{report.reason}</span>
-                          <span className="text-xs text-zinc-600">{timeAgo(report.createdAt, language)}</span>
-                        </div>
-                        <p className="text-sm text-zinc-300">
-                          {tr("Par", "By")} <span className="text-white">{report.reporter.profile?.displayName ?? report.reporter.email}</span>
-                          {report.details && <span className="text-zinc-500"> — {report.details}</span>}
-                        </p>
-                        {report.moderatorNote && (
-                          <p className="text-xs text-zinc-500 mt-1">Note: {report.moderatorNote}</p>
-                        )}
-                      </div>
-                      {report.status === "PENDING" && (
-                        <div className="flex gap-2 flex-shrink-0">
-                          <Button size="sm" variant="danger"
-                            onClick={() => processReportMutation.mutate({ id: report.id, status: "ACTION_TAKEN", note: tr("Contenu supprimé", "Content removed") })}>
-                            <XCircle className="h-3.5 w-3.5" /> Action
-                          </Button>
-                          <Button size="sm" variant="secondary"
-                            onClick={() => processReportMutation.mutate({ id: report.id, status: "DISMISSED" })}>
-                            <CheckCircle className="h-3.5 w-3.5" /> Ignorer
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                {reports.map((report) => <AdminReportRow key={report.id} report={report} />)}
               </div>
             ) : (
               <EmptyState icon={Flag} title={tr("Aucun signalement", "No reports")} description={`Aucun signalement avec le statut "${reportStatus}"`} />

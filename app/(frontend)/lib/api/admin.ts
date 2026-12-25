@@ -1,5 +1,14 @@
 import { api } from "./client";
 
+export interface AdminReport {
+  id: string; targetType: string; targetId: string; reason: string;
+  status: string; details: string | null; createdAt: string; resolvedAt: string | null;
+  moderatorNote: string | null;
+  reporter: { id: string; email: string; profile: { displayName: string } | null };
+  /** Contenu signalé ; null s'il a été supprimé depuis */
+  target: { label: string; href: string | null; removed: boolean } | null;
+}
+
 export const adminApi = {
   // Users
   listUsers: (params: { page?: number; q?: string; role?: string; suspended?: boolean } = {}) => {
@@ -22,12 +31,7 @@ export const adminApi = {
   listReports: (params: { page?: number; status?: string; targetType?: string } = {}) => {
     const q = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => { if (v !== undefined) q.set(k, String(v)); });
-    return api.get<Array<{
-      id: string; targetType: string; targetId: string; reason: string;
-      status: string; details: string | null; createdAt: string; resolvedAt: string | null;
-      moderatorNote: string | null;
-      reporter: { id: string; email: string; profile: { displayName: string } | null };
-    }>>(`/admin/reports?${q}`);
+    return api.get<AdminReport[]>(`/admin/reports?${q}`);
   },
 
   processReport: (id: string, status: "REVIEWED" | "DISMISSED" | "ACTION_TAKEN", note?: string) =>

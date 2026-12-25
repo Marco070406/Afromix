@@ -34,6 +34,7 @@ import { ErrorState } from "@/app/(frontend)/components/ui/error-state";
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { formatCount, genreLabel, cn } from "@/app/(frontend)/lib/utils";
+import { ReportButton } from "@/app/(frontend)/components/reports/report-button";
 import { BookingInquiryModal } from "@/app/(frontend)/components/artists/booking-inquiry-modal";
 
 export default function ArtistPage() {
@@ -258,6 +259,7 @@ export default function ArtistPage() {
             <Button variant="secondary" size="icon" onClick={handleShare}>
               <Share2 className="h-4 w-4" />
             </Button>
+            <ReportButton targetType="USER" targetId={artist.userId} targetLabel={artist.stageName} ownerId={artist.userId} />
           </div>
         </div>
 

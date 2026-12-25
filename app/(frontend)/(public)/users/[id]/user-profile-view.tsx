@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ListMusic, MapPin, CalendarDays, Users } from "lucide-react";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
+import { ReportButton } from "@/app/(frontend)/components/reports/report-button";
 
 export interface PublicUserPlaylist {
   id: string;
@@ -14,6 +15,7 @@ export interface PublicUserPlaylist {
 }
 
 export interface PublicUserProfile {
+  id: string;
   displayName: string;
   avatarUrl: string | null;
   bio: string | null;
@@ -61,6 +63,9 @@ export function UserProfileView({ profile }: { profile: PublicUserProfile }) {
             </span>
           </div>
           {profile.bio && <p className="text-sm text-zinc-300 max-w-2xl whitespace-pre-line">{profile.bio}</p>}
+        </div>
+        <div className="sm:ml-auto">
+          <ReportButton targetType="USER" targetId={profile.id} targetLabel={profile.displayName} ownerId={profile.id} />
         </div>
       </header>
 
