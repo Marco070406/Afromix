@@ -30,6 +30,7 @@ Le site tourne sur http://localhost:3000. Sans service d'e-mail, les codes de v�
 | `npm run build` | Build de production |
 | `npm run lint` | Lint |
 | `npm run typecheck` | Vérification des types |
+| `npm test` | Tests automatiques |
 | `npx prisma migrate deploy` | Applique les migrations |
 | `node scripts/use-dev-database.mjs <hôte>` | Branche l'ordinateur sur la base de développement |
 | `node scripts/create-admin.mjs` | Crée un compte administrateur |
@@ -43,6 +44,12 @@ Le site tourne sur http://localhost:3000. Sans service d'e-mail, les codes de v�
 - `lib` : authentification, stockage, cache, e-mails, validation
 - `prisma` : schéma et migrations
 - `branding` : logo et vidéos de présentation
+
+## Tests
+
+`npm test` vérifie les parcours essentiels (connexion, envoi d'un mix, écoute, réservation, signalement, suppression de compte) en appelant les vraies routes de l'API. Chaque fichier de `tests/api` utilise une base Postgres en mémoire, construite avec les migrations : ni Neon, ni Vercel Blob, ni la messagerie ne sont touchés.
+
+GitHub lance les types, le lint et les tests à chaque push sur `main` (`.github/workflows/tests.yml`). Un échec n'empêche pas le déploiement Vercel : lancez `npm test` avant de pousser.
 
 ## Déploiement
 
