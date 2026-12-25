@@ -56,6 +56,8 @@ export async function PATCH(
     return ok(mix);
   } catch (err) {
     const e = err as Error & { status?: number };
+    if (e.status === 400) return badRequest(e.message);
+    if (e.status === 403) return forbidden(e.message);
     if (e.status === 404) return notFound(e.message);
     console.error("[PATCH /api/v1/mixes/[id]]", err);
     return serverError();

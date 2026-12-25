@@ -1,9 +1,10 @@
-import { cdnUrl, deleteObject, isStorageConfigured, objectExists } from "@/lib/storage";
+import { cdnUrl, isStorageConfigured, objectExists } from "@/lib/storage";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ok, badRequest, unauthorized, forbidden, notFound, serverError } from "@/lib/response";
 import { z } from "zod";
 import { storageKey } from "@/lib/validations/upload";
+import { deleteUnusedAudio } from "@/services/files";
 
 const confirmSchema = z.object({
   key: storageKey("tracks"),
@@ -30,7 +31,7 @@ export async function POST(
 
   const track = await prisma.track.findFirst({
     where: { OR: [{ id }, { slug: id }] },
-    select: { id: true, audioKey: true, artistId: true },
+    select: { id: true, audioKey: true, artistId: true, status: true },
   });
 
   if (!track) return notFound("Track not found");
@@ -52,10 +53,6 @@ export async function POST(
   try {
     if (!(await objectExists(key))) return badRequest("Fichier introuvable : relancez l'envoi.");
 
-    if (track.audioKey && track.audioKey !== key) {
-      await deleteObject(track.audioKey);
-    }
-
     const audioUrl = cdnUrl(key);
 
     const updated = await prisma.track.update({
@@ -63,11 +60,14 @@ export async function POST(
       data: {
         audioKey: key,
         audioUrl,
-        status: "PROCESSING",
+        status: track.status === "REMOVED" ? "REMOVED" : "PROCESSING",
         ...(durationSec != null && { durationSec }),
       },
       select: { id: true, slug: true, audioUrl: true, audioKey: true, status: true, durationSec: true },
     });
+
+    // Supprime l'ancien fichier audio s'il existe
+    if (track.audioKey !== key) await deleteUnusedAudio(track.audioKey);
 
     return ok({
       audioUrl: updated.audioUrl,

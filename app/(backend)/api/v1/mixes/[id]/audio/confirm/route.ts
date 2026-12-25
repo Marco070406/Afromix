@@ -1,9 +1,10 @@
-import { cdnUrl, deleteObject, isStorageConfigured, objectExists } from "@/lib/storage";
+import { cdnUrl, isStorageConfigured, objectExists } from "@/lib/storage";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ok, badRequest, unauthorized, forbidden, notFound, serverError } from "@/lib/response";
 import { z } from "zod";
 import { storageKey } from "@/lib/validations/upload";
+import { deleteUnusedAudio } from "@/services/files";
 
 const confirmSchema = z.object({
   key: storageKey("mixes"),
@@ -56,11 +57,6 @@ export async function POST(
   try {
     if (!(await objectExists(key))) return badRequest("Fichier introuvable : relancez l'envoi.");
 
-    // Supprime l'ancien fichier audio s'il existe
-    if (mix.audioKey && mix.audioKey !== key) {
-      await deleteObject(mix.audioKey);
-    }
-
     const audioUrl = cdnUrl(key);
 
     const updated = await prisma.mix.update({
@@ -68,13 +64,16 @@ export async function POST(
       data: {
         audioKey: key,
         audioUrl,
-        status: "PROCESSING", // l'audio est uploadé, en attente de traitement FFmpeg
+        status: mix.status === "REMOVED" ? "REMOVED" : "PROCESSING", // l'audio est uploadé, en attente de traitement FFmpeg
         ...(durationSec != null && { durationSec }),
         // Nouvel audio : l'ancienne forme d'onde ne correspond plus
         waveform: waveform ?? [],
       },
       select: { id: true, slug: true, audioUrl: true, audioKey: true, status: true, durationSec: true },
     });
+
+    // Supprime l'ancien fichier audio s'il existe
+    if (mix.audioKey !== key) await deleteUnusedAudio(mix.audioKey);
 
     return ok({
       audioUrl: updated.audioUrl,

@@ -4,7 +4,8 @@ import { activeArtist, artistSelect } from "@/lib/selectors";
 import { notifyFollowersNewMix } from "@/services/notifications";
 import type { CreateMixInput, UpdateMixInput, MixQuery } from "@/lib/validations/mix";
 import type { MixDetail, MixSummary, PaginatedResponse } from "@/types/api";
-import { deleteObject, deleteStoredUrl } from "@/lib/storage";
+import { deleteUnusedAudio, deleteUnusedFiles } from "@/services/files";
+import { assertStatusChangeAllowed } from "@/services/moderation";
 
 // ─── Selectors ────────────────────────────────────────────────────────────────
 
@@ -192,6 +193,7 @@ export async function updateMix(
   if (!existing) {
     throw Object.assign(new Error("Mix not found or not owned by artist"), { status: 404 });
   }
+  assertStatusChangeAllowed(existing.status, input.status, isAdmin);
 
   // Guard: cannot publish without audio
   if (input.status === "PUBLISHED" && !existing.audioUrl) {
@@ -263,8 +265,8 @@ export async function deleteMix(
   }
   await prisma.mix.delete({ where: { id } });
   await cacheDel(`mixes:detail:${existing.slug}`);
-  if (existing.audioKey) await deleteObject(existing.audioKey);
-  await deleteStoredUrl(existing.coverUrl);
+  await deleteUnusedAudio(existing.audioKey);
+  await deleteUnusedFiles(existing.coverUrl);
 }
 
 // ─── Play (stream event) ──────────────────────────────────────────────────────

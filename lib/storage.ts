@@ -348,6 +348,9 @@ export async function deleteObject(key: string): Promise<void> {
   }
 }
 
+/** Forme exacte des clés de generateKey() : ni « ./ », ni « ?x », qui désigneraient un autre fichier. */
+const GENERATED_KEY = /^[a-z]+\/\d{4}\/\d{2}\/[a-f0-9]{32}\.[a-z0-9]+$/;
+
 /** Clé d'un fichier hébergé chez nous, ou null pour une image externe (données de démo…). */
 function keyFromUrl(url: string): string | null {
   const base = isS3Configured()
@@ -355,7 +358,9 @@ function keyFromUrl(url: string): string | null {
     : isBlobConfigured()
       ? blobBaseUrl()
       : "/uploads";
-  return url.startsWith(`${base}/`) ? url.slice(base.length + 1) : null;
+  if (!url.startsWith(`${base}/`)) return null;
+  const key = url.slice(base.length + 1);
+  return GENERATED_KEY.test(key) ? key : null;
 }
 
 /** Supprime le fichier derrière une URL enregistrée, s'il nous appartient. Évite de remplir le quota. */

@@ -4,7 +4,8 @@ import { artistSelect } from "@/services/mixes";
 import type { CreateAlbumInput, UpdateAlbumInput, AlbumQuery } from "@/lib/validations/album";
 import type { AlbumDetail, AlbumSummary, PaginatedResponse } from "@/types/api";
 import { activeArtist } from "@/lib/selectors";
-import { deleteStoredUrl } from "@/lib/storage";
+import { deleteUnusedFiles } from "@/services/files";
+import { assertStatusChangeAllowed } from "@/services/moderation";
 
 const CACHE_TTL = 60;
 const CACHE_TTL_DETAIL = 300;
@@ -138,6 +139,7 @@ export async function updateAlbum(
   if (!existing) {
     throw Object.assign(new Error("Album not found or not owned by artist"), { status: 404 });
   }
+  assertStatusChangeAllowed(existing.status, input.status, isAdmin);
 
   const album = await prisma.album.update({
     where: { id },
@@ -186,7 +188,7 @@ export async function deleteAlbum(
   // Tracks restent mais leur albumId devient null (onDelete: SetNull)
   await prisma.album.delete({ where: { id } });
   await cacheDel(`albums:detail:${existing.slug}`);
-  await deleteStoredUrl(existing.coverUrl);
+  await deleteUnusedFiles(existing.coverUrl);
 }
 
 // ─── Serialisers ─────────────────────────────────────────────────────────────

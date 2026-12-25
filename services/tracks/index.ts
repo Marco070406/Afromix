@@ -5,7 +5,8 @@ import { notifyFollowersNewTrack } from "@/services/notifications";
 import type { CreateTrackInput, UpdateTrackInput, TrackQuery } from "@/lib/validations/track";
 import type { TrackDetail, TrackSummary, PaginatedResponse } from "@/types/api";
 import { activeArtist } from "@/lib/selectors";
-import { deleteObject, deleteStoredUrl } from "@/lib/storage";
+import { deleteUnusedAudio, deleteUnusedFiles } from "@/services/files";
+import { assertStatusChangeAllowed } from "@/services/moderation";
 
 const CACHE_TTL = 60;
 const CACHE_TTL_DETAIL = 300;
@@ -156,6 +157,7 @@ export async function updateTrack(
   if (!existing) {
     throw Object.assign(new Error("Track not found or not owned by artist"), { status: 404 });
   }
+  assertStatusChangeAllowed(existing.status, input.status, isAdmin);
 
   const track = await prisma.track.update({
     where: { id },
@@ -220,8 +222,8 @@ export async function deleteTrack(
   }
   await prisma.track.delete({ where: { id } });
   await cacheDel(`tracks:detail:${existing.slug}`);
-  if (existing.audioKey) await deleteObject(existing.audioKey);
-  await deleteStoredUrl(existing.coverUrl);
+  await deleteUnusedAudio(existing.audioKey);
+  await deleteUnusedFiles(existing.coverUrl);
 }
 
 // ─── Record play ──────────────────────────────────────────────────────────────

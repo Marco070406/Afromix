@@ -6,7 +6,7 @@ import { deleteAccount } from "@/services/users/delete-account";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { httpUrl, imageUrl } from "@/lib/validations/common";
-import { deleteStoredUrl } from "@/lib/storage";
+import { deleteUnusedFiles } from "@/services/files";
 
 const updateProfileSchema = z.object({
   displayName: z.string().min(2, "Le nom doit comporter au moins 2 caractères").max(60).optional(),
@@ -101,7 +101,7 @@ export async function PATCH(req: Request): Promise<Response> {
       },
     });
 
-    if (previous?.avatarUrl !== profile.avatarUrl) await deleteStoredUrl(previous?.avatarUrl);
+    if (previous?.avatarUrl !== profile.avatarUrl) await deleteUnusedFiles(previous?.avatarUrl);
     return ok({ profile });
   } catch (error) {
     console.error("[PATCH /api/v1/auth/me]", error);

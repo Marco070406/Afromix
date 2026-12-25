@@ -1,4 +1,5 @@
-import { cdnUrl, deleteStoredUrl, isStorageConfigured, objectExists } from "@/lib/storage";
+import { cdnUrl, isStorageConfigured, objectExists } from "@/lib/storage";
+import { deleteUnusedFiles } from "@/services/files";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ok, badRequest, unauthorized, forbidden, notFound, serverError } from "@/lib/response";
@@ -49,7 +50,7 @@ export async function POST(
       where: { id: mix.id },
       data: { coverUrl },
     });
-    if (mix.coverUrl !== coverUrl) await deleteStoredUrl(mix.coverUrl);
+    if (mix.coverUrl !== coverUrl) await deleteUnusedFiles(mix.coverUrl);
     return ok({ coverUrl });
   } catch (err) {
     console.error("[POST /api/v1/mixes/[id]/cover/confirm]", err);

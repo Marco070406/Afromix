@@ -1,4 +1,5 @@
-import { cdnUrl, deleteStoredUrl, isStorageConfigured, objectExists } from "@/lib/storage";
+import { cdnUrl, isStorageConfigured, objectExists } from "@/lib/storage";
+import { deleteUnusedFiles } from "@/services/files";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ok, badRequest, unauthorized, forbidden, notFound, serverError } from "@/lib/response";
@@ -50,7 +51,7 @@ export async function POST(
       where: { id: track.id },
       data: { coverUrl },
     });
-    if (track.coverUrl !== coverUrl) await deleteStoredUrl(track.coverUrl);
+    if (track.coverUrl !== coverUrl) await deleteUnusedFiles(track.coverUrl);
     return ok({ coverUrl });
   } catch (err) {
     console.error("[POST /api/v1/tracks/[id]/cover/confirm]", err);

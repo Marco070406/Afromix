@@ -4,7 +4,8 @@
  * persister l'URL CDN comme avatarUrl sur le profil artiste.
  */
 
-import { cdnUrl, deleteStoredUrl, objectExists } from "@/lib/storage";
+import { cdnUrl, objectExists } from "@/lib/storage";
+import { deleteUnusedFiles } from "@/services/files";
 import { updateArtistProfile } from "@/services/users";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -52,7 +53,7 @@ export async function POST(
     const previous = await prisma.artistProfile.findUnique({ where: { id: target.id }, select: { avatarUrl: true } });
     const avatarUrl = cdnUrl(parsed.data.key);
     const artist = await updateArtistProfile(target.id, { avatarUrl });
-    await deleteStoredUrl(previous?.avatarUrl);
+    await deleteUnusedFiles(previous?.avatarUrl);
     return ok({ avatarUrl: artist.avatarUrl });
   } catch (err) {
     console.error("[POST /api/v1/artists/[slug]/avatar/confirm]", err);

@@ -54,6 +54,7 @@ export async function PATCH(
     return ok(album);
   } catch (err) {
     const e = err as Error & { status?: number };
+    if (e.status === 403) return forbidden(e.message);
     if (e.status === 404) return notFound(e.message);
     console.error("[PATCH /api/v1/albums/[id]]", err);
     return serverError();

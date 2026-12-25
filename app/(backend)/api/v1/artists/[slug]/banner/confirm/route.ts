@@ -3,7 +3,8 @@
  * Persiste bannerUrl sur le profil après upload direct sur R2/S3.
  */
 
-import { cdnUrl, deleteStoredUrl, objectExists } from "@/lib/storage";
+import { cdnUrl, objectExists } from "@/lib/storage";
+import { deleteUnusedFiles } from "@/services/files";
 import { updateArtistProfile } from "@/services/users";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -51,7 +52,7 @@ export async function POST(
     const previous = await prisma.artistProfile.findUnique({ where: { id: target.id }, select: { bannerUrl: true } });
     const bannerUrl = cdnUrl(parsed.data.key);
     const artist = await updateArtistProfile(target.id, { bannerUrl });
-    await deleteStoredUrl(previous?.bannerUrl);
+    await deleteUnusedFiles(previous?.bannerUrl);
     return ok({ bannerUrl: artist.bannerUrl });
   } catch (err) {
     console.error("[POST /api/v1/artists/[slug]/banner/confirm]", err);

@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { cacheDelPattern } from "@/lib/redis";
-import { deleteStoredUrl } from "@/lib/storage";
+import { deleteUnusedFiles } from "@/services/files";
 import { verifyPassword } from "@/services/auth/password";
 
 export type DeleteAccountResult = "DELETED" | "NOT_FOUND" | "WRONG_PASSWORD" | "ADMIN_FORBIDDEN";
@@ -27,29 +27,6 @@ async function collectFileUrls(userId: string): Promise<string[]> {
     row ? Object.values(row) : []
   );
   return [...new Set(urls.filter((url): url is string => !!url))];
-}
-
-/** Une adresse d'image peut être réutilisée ailleurs : ne garder que celles dont plus rien ne dépend. */
-async function keepUnreferenced(urls: string[]): Promise<string[]> {
-  const audioUrl = { in: urls };
-  const coverUrl = { in: urls };
-  const avatarUrl = { in: urls };
-  const files = { where: { OR: [{ audioUrl }, { coverUrl }] }, select: { audioUrl: true, coverUrl: true } };
-  const covers = { where: { coverUrl }, select: { coverUrl: true } };
-  const rows = await Promise.all([
-    prisma.profile.findMany({ where: { avatarUrl }, select: { avatarUrl: true } }),
-    prisma.artistProfile.findMany({
-      where: { OR: [{ avatarUrl }, { bannerUrl: { in: urls } }] },
-      select: { avatarUrl: true, bannerUrl: true },
-    }),
-    prisma.mix.findMany(files),
-    prisma.track.findMany(files),
-    prisma.album.findMany(covers),
-    prisma.playlist.findMany(covers),
-    prisma.event.findMany(covers),
-  ]);
-  const used = new Set<unknown>(rows.flat().flatMap((row) => Object.values(row)));
-  return urls.filter((url) => !used.has(url));
 }
 
 /**
@@ -99,7 +76,7 @@ export async function deleteAccount(userId: string, password: string): Promise<D
 
   // Le compte n'existe plus : un échec de nettoyage est journalisé sans faire échouer la demande
   try {
-    if (urls.length > 0) await Promise.all((await keepUnreferenced(urls)).map(deleteStoredUrl));
+    await deleteUnusedFiles(...urls);
     if (user.artistProfile) await Promise.all(PUBLIC_CACHE_PATTERNS.map(cacheDelPattern));
   } catch (error) {
     console.error("[deleteAccount] nettoyage incomplet", error);
