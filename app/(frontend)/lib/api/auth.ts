@@ -43,6 +43,9 @@ export const authApi = {
   updateProfile: (input: UpdateProfileInput) =>
     api.patch<{ profile: NonNullable<MeResponse["profile"]> }>("/auth/me", input),
 
+  /** Suppression définitive du compte connecté */
+  deleteAccount: (password: string) => api.delete<{ deleted: true }>("/auth/me", { password }),
+
   login: (email: string, password: string) =>
     api.post<{ userId: string; email: string; role: string; emailVerified: boolean }>(
       "/auth/login",

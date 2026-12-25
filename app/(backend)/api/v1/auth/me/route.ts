@@ -1,6 +1,8 @@
-import { getSession } from "@/lib/auth";
+import { clearAuthCookies, getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { ok, unauthorized, badRequest, serverError } from "@/lib/response";
+import { ok, unauthorized, badRequest, forbidden, serverError } from "@/lib/response";
+import { limitOrNull } from "@/lib/redis";
+import { deleteAccount } from "@/services/users/delete-account";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { httpUrl, imageUrl } from "@/lib/validations/common";
@@ -104,6 +106,34 @@ export async function PATCH(req: Request): Promise<Response> {
   } catch (error) {
     console.error("[PATCH /api/v1/auth/me]", error);
     return serverError("Impossible de mettre à jour le profil");
+  }
+}
+
+const deleteAccountSchema = z.object({ password: z.string().min(1).max(200) });
+
+/** Suppression définitive du compte connecté, confirmée par le mot de passe. */
+export async function DELETE(req: Request): Promise<Response> {
+  const session = await getSession();
+  if (!session) return unauthorized();
+
+  const limited = await limitOrNull("account-delete", session.sub, 5, 15 * 60);
+  if (limited) return limited;
+
+  const parsed = deleteAccountSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return badRequest("Mot de passe requis");
+
+  try {
+    const result = await deleteAccount(session.sub, parsed.data.password);
+    // 403 et non 401 : le client renouvellerait la session et enverrait la demande deux fois
+    if (result === "WRONG_PASSWORD") return forbidden("Mot de passe incorrect");
+    if (result === "ADMIN_FORBIDDEN") return forbidden("Un compte administrateur ne peut pas être supprimé ici");
+    if (result === "NOT_FOUND") return unauthorized();
+
+    await clearAuthCookies();
+    return ok({ deleted: true });
+  } catch (error) {
+    console.error("[DELETE /api/v1/auth/me]", error);
+    return serverError("Impossible de supprimer le compte");
   }
 }
 

@@ -44,8 +44,8 @@ export default function TermsPage() {
     {
       title: tr("Données personnelles", "Personal data"),
       text: tr(
-        "Nous utilisons votre adresse e-mail, votre profil et vos écoutes pour faire fonctionner le service et personnaliser vos recommandations. Vous pouvez demander leur modification ou leur suppression.",
-        "We use your email address, profile and listening activity to run the service and personalise your recommendations. You may ask for them to be changed or deleted."
+        "Nous utilisons votre adresse e-mail, votre profil et vos écoutes pour faire fonctionner le service et personnaliser vos recommandations. Vous pouvez modifier votre profil et supprimer votre compte à tout moment depuis les réglages.",
+        "We use your email address, profile and listening activity to run the service and personalise your recommendations. You can edit your profile and delete your account at any time from the settings."
       ),
     },
   ];

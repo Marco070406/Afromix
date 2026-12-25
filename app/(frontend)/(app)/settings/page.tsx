@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { Globe, Bell, Headphones, Check } from "lucide-react";
 import { toast } from "sonner";
+import { DeleteAccountSection } from "@/app/(frontend)/components/settings/delete-account-section";
 import { InstallAppSection } from "@/app/(frontend)/components/pwa/install-app-button";
 
 export default function SettingsPage() {
@@ -188,6 +189,8 @@ export default function SettingsPage() {
             {t("btn.save")}
           </button>
         </div>
+
+        <DeleteAccountSection />
       </div>
     </div>
   );
