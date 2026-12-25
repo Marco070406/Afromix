@@ -707,3 +707,36 @@ model Event {
   @@index([status, startAt])
   @@map("events")
 }
+
+// ─────────────────────────────────────────
+// Surveillance : erreurs du site et sauvegardes
+// ─────────────────────────────────────────
+
+model ErrorEvent {
+  id          String    @id @default(cuid())
+  fingerprint String    @unique // même erreur = même ligne
+  source      String    // "SERVER" | "CLIENT"
+  message     String
+  stack       String?
+  path        String?
+  count       Int       @default(1)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  notifiedAt  DateTime? // dernier e-mail d'alerte
+  resolvedAt  DateTime?
+
+  @@index([resolvedAt, lastSeenAt])
+  @@index([notifiedAt])
+  @@map("error_events")
+}
+
+model Backup {
+  id        String   @id @default(cuid())
+  key       String   @unique // emplacement du fichier chiffré dans le stockage
+  sizeBytes Int
+  rowCount  Int
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("backups")
+}

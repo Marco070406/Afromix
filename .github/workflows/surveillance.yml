@@ -1,0 +1,26 @@
+name: Surveillance du site
+
+# Un échec envoie un e-mail au propriétaire du dépôt (réglage par défaut de GitHub).
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nom: Page d'accueil
+            chemin: /
+          - nom: Base de données et sauvegarde
+            chemin: /api/v1/health
+    name: ${{ matrix.nom }}
+    steps:
+      - name: Contrôler l'adresse
+        run: curl --fail-with-body --silent --show-error --max-time 30 --retry 3 --retry-delay 20 --retry-all-errors --output /dev/null "https://afromix.vercel.app${{ matrix.chemin }}"

@@ -2,12 +2,15 @@
 
 import { AlertCircle, RotateCcw } from "lucide-react";
 import { useEffect } from "react";
+import { reportClientError } from "@/app/(frontend)/lib/report-client-error";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 
-export default function ErrorPage({ error, reset }: { error: Error; reset: () => void }) {
+export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const { tr } = useI18n();
   useEffect(() => {
     if (process.env.NODE_ENV === "development") console.error(error);
+    // Avec un digest, l'erreur vient du serveur, qui l'a déjà enregistrée
+    if (!error.digest) reportClientError(error);
   }, [error]);
 
   return (

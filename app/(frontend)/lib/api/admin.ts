@@ -9,7 +9,16 @@ export interface AdminReport {
   target: { label: string; href: string | null; removed: boolean } | null;
 }
 
+export interface AdminError {
+  id: string; source: "SERVER" | "CLIENT"; message: string; stack: string | null; path: string | null;
+  count: number; firstSeenAt: string; lastSeenAt: string; resolvedAt: string | null;
+}
+
 export const adminApi = {
+  // Erreurs du site
+  listErrors: (resolved: boolean) => api.get<AdminError[]>(`/admin/errors?resolved=${resolved}`),
+  resolveError: (id: string) => api.patch<{ resolved: boolean }>(`/admin/errors/${id}`, {}),
+
   // Users
   listUsers: (params: { page?: number; q?: string; role?: string; suspended?: boolean } = {}) => {
     const q = new URLSearchParams();

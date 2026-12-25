@@ -45,9 +45,23 @@ Le site tourne sur http://localhost:3000. Sans service d'e-mail, les codes de v�
 - `prisma` : schéma et migrations
 - `branding` : logo et vidéos de présentation
 
+## Surveillance et sauvegardes
+
+- **Erreurs** : les erreurs du site en ligne (serveur et navigateur) sont regroupées dans Administration > Erreurs. Une nouvelle erreur du serveur envoie un e-mail à `ERROR_ALERT_EMAIL` ou, sans cette variable, à la boîte `SMTP_USER`. Pour l'essayer en local : `ERROR_TRACKING=1`.
+- **Pannes** : `.github/workflows/surveillance.yml` contrôle le site, la base et la date de la dernière sauvegarde toutes les heures. En cas d'échec, GitHub écrit au propriétaire du dépôt. GitHub coupe ces contrôles après 60 jours sans activité sur le dépôt.
+- **Sauvegardes** : chaque nuit, Vercel appelle `/api/v1/cron/backup`. La base est copiée, chiffrée et rangée dans le dossier `backups/` du stockage ; les 14 dernières sont gardées. Les fichiers audio et les images ne sont pas inclus.
+- **Clé** : `cle-sauvegarde.pem` est le seul moyen de lire les sauvegardes. Elle n'est ni sur GitHub ni sur Vercel : gardez-en une copie hors de l'ordinateur.
+
+Restaurer une sauvegarde :
+
+1. Télécharger le fichier `.bin` depuis le stockage Vercel Blob (dossier `backups/`).
+2. Créer une base vide sur Neon, puis y lancer `npx prisma migrate deploy` avec son adresse dans `DATABASE_URL_UNPOOLED`.
+3. Lancer `node scripts/restore-database.mjs <fichier.bin>` avec la même adresse dans `RESTORE_DATABASE_URL`. Une base qui contient déjà des données est refusée.
+4. Vérifier, puis mettre la nouvelle adresse dans les variables de Vercel.
+
 ## Tests
 
-`npm test` vérifie les parcours essentiels (connexion, envoi d'un mix, écoute, réservation, signalement, suppression de compte) en appelant les vraies routes de l'API. Chaque fichier de `tests/api` utilise une base Postgres en mémoire, construite avec les migrations : ni Neon, ni Vercel Blob, ni la messagerie ne sont touchés.
+`npm test` vérifie les parcours essentiels (connexion, envoi d'un mix, écoute, réservation, signalement, suppression de compte, erreurs, sauvegarde) en appelant les vraies routes de l'API. Chaque fichier de `tests/api` utilise une base Postgres en mémoire, construite avec les migrations : ni Neon, ni Vercel Blob, ni la messagerie ne sont touchés.
 
 GitHub lance les types, le lint et les tests à chaque push sur `main` (`.github/workflows/tests.yml`). Un échec n'empêche pas le déploiement Vercel : lancez `npm test` avant de pousser.
 

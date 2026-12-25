@@ -3,10 +3,11 @@
 import Image from "next/image";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Shield, Users, Flag, Calendar, Ban, RotateCcw } from "lucide-react";
+import { Shield, Users, Flag, Calendar, Ban, RotateCcw, Bug } from "lucide-react";
 import { toast } from "sonner";
 import { RequireAuth } from "@/app/(frontend)/components/auth/require-auth";
 import { adminApi } from "@/app/(frontend)/lib/api/admin";
+import { AdminErrorsPanel } from "@/app/(frontend)/components/admin/admin-errors-panel";
 import { AdminReportRow } from "@/app/(frontend)/components/reports/admin-report-row";
 import { eventsApi } from "@/app/(frontend)/lib/api/events";
 import { EventDetailModal } from "@/app/(frontend)/components/events/event-detail-modal";
@@ -17,7 +18,7 @@ import { cn } from "@/app/(frontend)/lib/utils";
 import type { EventItem } from "@/types/api";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 
-type AdminTab = "reports" | "users" | "events";
+type AdminTab = "reports" | "users" | "events" | "errors";
 
 export default function AdminPage() {
   const { tr, language } = useI18n();
@@ -73,11 +74,12 @@ export default function AdminPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 border-b border-white/[0.06] mb-6">
+        <div className="flex gap-1 border-b border-white/[0.06] mb-6 overflow-x-auto">
           {[
             { id: "reports" as AdminTab, label: "Signalements", icon: Flag },
             { id: "users" as AdminTab, label: "Utilisateurs", icon: Users },
             { id: "events" as AdminTab, label: tr("Événements", "Events"), icon: Calendar },
+            { id: "errors" as AdminTab, label: tr("Erreurs", "Errors"), icon: Bug },
           ].map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => setTab(id)}
               className={cn("flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors",
@@ -250,6 +252,8 @@ export default function AdminPage() {
             )}
           </div>
         )}
+
+        {tab === "errors" && <AdminErrorsPanel />}
 
         {/* Event Detail & Moderation Modal */}
         <EventDetailModal

@@ -5,27 +5,16 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { PGlite } from "@electric-sql/pglite";
-import { PrismaClient } from "@prisma/client";
-import { PrismaPGlite } from "pglite-prisma-adapter";
+import type { PrismaClient } from "@prisma/client";
 import { afterAll, beforeEach, vi } from "vitest";
 import { currentCookies, currentHeaders } from "./helpers/client";
+import { createTestDatabase } from "./helpers/database";
 
 const EXTERNAL_SERVICES = /^(DATABASE_|REDIS_|BLOB_|STORAGE_|SMTP_|RESEND_|STRIPE_|VERCEL)/;
 for (const name of Object.keys(process.env)) if (EXTERNAL_SERVICES.test(name)) delete process.env[name];
 
-const migrationsDir = path.join(process.cwd(), "prisma", "migrations");
-const migrations = fs
-  .readdirSync(migrationsDir, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name)
-  .sort();
-
-const database = new PGlite();
-for (const name of migrations) await database.exec(fs.readFileSync(path.join(migrationsDir, name, "migration.sql"), "utf8"));
-
 // lib/prisma.ts réutilise ce client au lieu d'ouvrir une connexion Neon
-const prisma = new PrismaClient({ adapter: new PrismaPGlite(database) });
+const { prisma, close } = await createTestDatabase();
 (globalThis as unknown as { prisma: PrismaClient }).prisma = prisma;
 
 // Les fichiers envoyés vont dans un dossier temporaire, pas dans public/uploads
@@ -47,14 +36,14 @@ vi.mock("@/lib/email", () => {
     sendEventApprovalEmail: send(),
     sendBookingInquiryEmail: send(),
     sendBookingResponseEmail: send(),
+    sendErrorAlertEmail: send(),
   };
 });
 
 beforeEach(() => vi.clearAllMocks());
 
 afterAll(async () => {
-  await prisma.$disconnect();
-  await database.close();
+  await close();
   process.chdir(projectDir);
   fs.rmSync(workDir, { recursive: true, force: true });
 });

@@ -515,3 +515,26 @@ export async function sendBookingResponseEmail(to: string, response: BookingResp
     "Booking response email"
   );
 }
+
+// ─── Alerte d'erreur ──────────────────────────────────────
+
+export interface ErrorAlert {
+  message: string;
+  path: string | null;
+}
+
+export async function sendErrorAlertEmail(to: string, { message, path }: ErrorAlert): Promise<SendResult> {
+  if (!process.env.SMTP_USER && !process.env.RESEND_API_KEY) {
+    return devFallback(`Alerte d'erreur pour ${to} : ${message}`);
+  }
+
+  const html = `
+<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#18181b">
+  <p>Une erreur est survenue sur AfroMix :</p>
+  <p style="padding:12px 16px;background:#f4f4f5;border-left:3px solid #DB2777">${esc(message)}</p>
+  ${path ? `<p>Page : ${esc(path)}</p>` : ""}
+  <p><a href="${APP_URL}/admin">Ouvrir l'administration</a>, onglet « Erreurs ».</p>
+  <p style="color:#71717a;font-size:13px">La même erreur ne redonnera pas d'e-mail avant 24 heures, sauf si vous la classez et qu'elle revient.</p>
+</div>`;
+  return sendMail(to, "Erreur sur AfroMix", html, "Error alert email");
+}
