@@ -294,6 +294,11 @@ export async function recordPlay(
 
 // ─── Tracklist management ─────────────────────────────────────────────────────
 
+async function lastTracklistPosition(mixId: string): Promise<number> {
+  const { _max } = await prisma.tracklistItem.aggregate({ where: { mixId }, _max: { position: true } });
+  return _max.position ?? -1;
+}
+
 export async function addToTracklist(
   mixId: string,
   artistId: string,
@@ -305,15 +310,20 @@ export async function addToTracklist(
   const mix = await prisma.mix.findFirst({ where: { id: mixId, artistId } });
   if (!mix) throw Object.assign(new Error("Mix not found"), { status: 404 });
 
-  // Shift existing items at this position down
-  await prisma.tracklistItem.updateMany({
-    where: { mixId, position: { gte: position } },
-    data: { position: { increment: 1 } },
-  });
-
-  await prisma.tracklistItem.create({
-    data: { mixId, trackId, position, startSec },
-  });
+  // Deux morceaux ne peuvent jamais partager une position, même un instant : les
+  // suivants passent d'abord au-delà des positions utilisées, puis reviennent d'un cran
+  const offset = (await lastTracklistPosition(mixId)) + 2;
+  await prisma.$transaction([
+    prisma.tracklistItem.updateMany({
+      where: { mixId, position: { gte: position } },
+      data: { position: { increment: offset } },
+    }),
+    prisma.tracklistItem.updateMany({
+      where: { mixId, position: { gte: position + offset } },
+      data: { position: { decrement: offset - 1 } },
+    }),
+    prisma.tracklistItem.create({ data: { mixId, trackId, position, startSec } }),
+  ]);
 
   await cacheDel(`mixes:detail:${mix.slug}`);
 }
@@ -331,18 +341,21 @@ export async function removeFromTracklist(
   });
   if (!item) throw Object.assign(new Error("Tracklist item not found"), { status: 404 });
 
-  await prisma.tracklistItem.delete({ where: { id: tracklistItemId } });
-
-  // Re-compact positions
   const remaining = await prisma.tracklistItem.findMany({
-    where: { mixId },
+    where: { mixId, id: { not: tracklistItemId } },
     orderBy: { position: "asc" },
+    select: { id: true },
   });
-  await Promise.all(
-    remaining.map((r: { id: string }, i: number) =>
-      prisma.tracklistItem.update({ where: { id: r.id }, data: { position: i } })
-    )
-  );
+
+  // Même précaution qu'à l'ajout avant de renuméroter de 0 à n-1
+  const offset = (await lastTracklistPosition(mixId)) + 1;
+  await prisma.$transaction([
+    prisma.tracklistItem.delete({ where: { id: tracklistItemId } }),
+    prisma.tracklistItem.updateMany({ where: { mixId }, data: { position: { increment: offset } } }),
+    ...remaining.map(({ id }, position) =>
+      prisma.tracklistItem.update({ where: { id }, data: { position } })
+    ),
+  ]);
 
   await cacheDel(`mixes:detail:${mix.slug}`);
 }
