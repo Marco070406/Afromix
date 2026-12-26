@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/redis";
-import { activeArtist, artistSelect } from "@/lib/selectors";
+import { activeArtist, activeArtistFrom, artistSelect, matchesSubGenre } from "@/lib/selectors";
 import { notifyFollowersNewMix } from "@/services/notifications";
 import type { CreateMixInput, UpdateMixInput, MixQuery } from "@/lib/validations/mix";
 import type { MixDetail, MixSummary, PaginatedResponse } from "@/types/api";
@@ -32,18 +32,18 @@ export async function listMixes(
   const cached = await cacheGet<PaginatedResponse<MixSummary>>(cacheKey);
   if (cached) return cached;
 
-  const { page, pageSize, genre, mixType, country, status, artistId, q, sortBy, order } = query;
+  const { page, pageSize, genre, subGenre, mixType, country, city, status, artistId, q, sortBy, order } = query;
   const skip = (page - 1) * pageSize;
 
   const isPublicListing = !status || status === "PUBLISHED";
   const where = {
     status: status ?? ("PUBLISHED" as const),
-    ...((!status || status === "PUBLISHED") && { artist: activeArtist }),
+    artist: activeArtistFrom({ country, city }),
     // For public listings, only show mixes that actually have audio
     ...(isPublicListing && { audioUrl: { not: null } }),
     ...(genre && { genre }),
     ...(mixType && { mixType }),
-    ...(country && { artist: { country } }),
+    ...(subGenre && { AND: [matchesSubGenre(subGenre)] }),
     ...(artistId && { artistId }),
     ...(q && {
       OR: [

@@ -4,7 +4,7 @@ import { ok, badRequest, serverError } from "@/lib/response";
 import { z } from "zod";
 import { MixGenreEnum } from "@/lib/validations/mix";
 import type { NextRequest } from "next/server";
-import { activeArtist, artistSelect, publicContent } from "@/lib/selectors";
+import { activeArtistFrom, artistSelect, matchesSubGenre, publicContent } from "@/lib/selectors";
 
 const searchSchema = z.object({
   q: z.string().min(1).max(100),
@@ -28,20 +28,14 @@ export async function GET(request: NextRequest): Promise<Response> {
     return badRequest("Invalid query params", parsed.error.flatten().fieldErrors);
   }
 
-  // subGenre est accepté pour compatibilité mais n'existe pas dans le schéma Prisma
-  const { q, type, genre, country, city, mixType, trackType, page, pageSize, sortBy } = parsed.data;
+  const { q, type, genre, subGenre, country, city, mixType, trackType, page, pageSize, sortBy } = parsed.data;
   const cacheKey = `search:${JSON.stringify(parsed.data)}`;
   const cached = await cacheGet(cacheKey);
   if (cached) return ok(cached, { cdnSeconds: 30 });
 
   const skip = (page - 1) * pageSize;
-  // Pays et ville combinés : deux spreads "artist" successifs s'écraseraient
-  const artistFilter = country || city
-    ? {
-        ...(country && { country }),
-        ...(city && { city: { contains: city, mode: "insensitive" as const } }),
-      }
-    : undefined;
+  const artistFilter = activeArtistFrom({ country, city });
+  const subGenreFilter = subGenre && { AND: [matchesSubGenre(subGenre)] };
   const textSearch = { contains: q, mode: "insensitive" as const };
   const orderBy = sortBy === "relevance"
     ? [{ playCount: "desc" as const }, { publishedAt: "desc" as const }]
@@ -56,7 +50,8 @@ export async function GET(request: NextRequest): Promise<Response> {
               ...publicContent,
               ...(genre && { genre }),
               ...(mixType && { mixType }),
-              ...(artistFilter && { artist: artistFilter }),
+              artist: artistFilter,
+              ...subGenreFilter,
               OR: [
                 { title: textSearch },
                 { description: textSearch },
@@ -81,7 +76,8 @@ export async function GET(request: NextRequest): Promise<Response> {
               ...publicContent,
               ...(genre && { genre }),
               ...(trackType && { trackType }),
-              ...(artistFilter && { artist: artistFilter }),
+              artist: artistFilter,
+              ...subGenreFilter,
               OR: [
                 { title: textSearch },
                 { description: textSearch },
@@ -104,10 +100,9 @@ export async function GET(request: NextRequest): Promise<Response> {
       (type === "all" || type === "artists")
         ? prisma.artistProfile.findMany({
             where: {
-              ...activeArtist,
-              ...(country && { country }),
-              ...(city && { city: { contains: city, mode: "insensitive" as const } }),
+              ...artistFilter,
               ...(genre && { genres: { has: genre } }),
+              ...(subGenre && { mixes: { some: { status: "PUBLISHED", ...matchesSubGenre(subGenre) } } }),
               OR: [
                 { stageName: textSearch },
                 { bio: textSearch },

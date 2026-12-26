@@ -69,7 +69,9 @@ export const artistsApi = {
     pageSize?: number;
     q?: string;
     country?: string;
+    city?: string;
     genre?: string;
+    subGenre?: string;
     verified?: boolean;
   } = {}) => {
     const q = new URLSearchParams();

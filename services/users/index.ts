@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/redis";
-import { activeArtist, artistDetailSelect, artistSelect } from "@/lib/selectors";
+import { activeArtist, activeArtistFrom, artistDetailSelect, artistSelect, matchesSubGenre } from "@/lib/selectors";
 import type {
   ArtistDetail,
   ArtistSummary,
@@ -21,18 +21,19 @@ const CACHE_TTL = 300; // 5 minutes
 export async function listArtists(
   query: ArtistQuery
 ): Promise<PaginatedResponse<ArtistSummary>> {
-  const { page, pageSize, q, country, genre, verified } = query;
+  const { page, pageSize, q, country, city, genre, subGenre, verified } = query;
   const cacheKey = `artists:list:${JSON.stringify(query)}`;
   const cached = await cacheGet<PaginatedResponse<ArtistSummary>>(cacheKey);
   if (cached) return cached;
 
   const where = {
-    ...activeArtist,
+    ...activeArtistFrom({ country, city }),
     ...(q && {
       stageName: { contains: q, mode: "insensitive" as const },
     }),
-    ...(country && { country }),
     ...(genre && { genres: { has: genre } }),
+    // Un DJ joue un sous-genre quand un de ses mixes publiés y correspond
+    ...(subGenre && { mixes: { some: { status: "PUBLISHED" as const, ...matchesSubGenre(subGenre) } } }),
     ...(verified !== undefined && { verified }),
   };
 

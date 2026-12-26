@@ -9,6 +9,28 @@ export const activeArtist = { user: { deletedAt: null } } as const;
 /** Contenu visible du public : publié, et son artiste n'est pas suspendu. */
 export const publicContent = { status: "PUBLISHED", artist: activeArtist } as const;
 
+/** Artiste visible du public, au besoin limité à un pays ou à une ville. */
+export const activeArtistFrom = ({ country, city }: { country?: string; city?: string }) => ({
+  ...activeArtist,
+  ...(country && { country }),
+  ...(city && { city: { contains: city, mode: "insensitive" as const } }),
+});
+
+/**
+ * Mix ou morceau d'un sous-genre. Il n'a pas de champ à lui : on le cherche dans
+ * les mots-clés, le titre et la description.
+ */
+export const matchesSubGenre = (subGenre: string) => {
+  const text = { contains: subGenre, mode: "insensitive" as const };
+  return {
+    OR: [
+      { tags: { hasSome: [subGenre, subGenre.toLowerCase(), subGenre.toUpperCase()] } },
+      { title: text },
+      { description: text },
+    ],
+  };
+};
+
 /** Champs de base d'un artiste — utilisé dans les listes, mixes, tracks, etc. */
 export const artistSelect = {
   id: true,

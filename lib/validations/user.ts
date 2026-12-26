@@ -79,7 +79,9 @@ export const artistQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
   q: z.string().max(100).optional(),
   country: z.string().max(2).optional(),
+  city: z.string().max(100).optional(),
   genre: z.string().max(30).optional(),
+  subGenre: z.string().max(50).optional(),
   verified: z
     .enum(["true", "false"])
     .transform((v) => v === "true")

@@ -89,6 +89,12 @@ function ExploreContent() {
     setSubGenre("");
   }
 
+  // Même chose pour une ville hors du pays choisi
+  const cities = AFRICAN_CITIES.filter((c) => !country || c.countryCode === country);
+  if (country && city && !cities.some((c) => c.city === city)) {
+    setCity("");
+  }
+
   // Debounce search query
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -123,13 +129,15 @@ function ExploreContent() {
     staleTime: 30_000,
   });
 
-  // 2. Filtered Listing Query (when browsing by genre or country without text query)
+  // 2. Filtered Listing Query (when browsing with filters, without text query)
   const { data: filteredMixesData, isLoading: mixesLoading } = useQuery({
-    queryKey: ["explore-mixes", genre, country, city],
+    queryKey: ["explore-mixes", genre, subGenre, country, city],
     queryFn: () =>
       mixesApi.list({
         genre: genre || undefined,
+        subGenre: subGenre || undefined,
         country: country || undefined,
+        city: city || undefined,
         pageSize: 24,
       }),
     enabled: !hasSearchText && type !== "artists",
@@ -137,11 +145,13 @@ function ExploreContent() {
   });
 
   const { data: filteredArtistsData, isLoading: artistsLoading } = useQuery({
-    queryKey: ["explore-artists", genre, country, city],
+    queryKey: ["explore-artists", genre, subGenre, country, city],
     queryFn: () =>
       artistsApi.list({
         genre: genre || undefined,
+        subGenre: subGenre || undefined,
         country: country || undefined,
+        city: city || undefined,
         pageSize: 16,
       }),
     enabled: !hasSearchText && (type === "all" || type === "artists"),
@@ -155,7 +165,8 @@ function ExploreContent() {
   const showArtists = type === "all" || type === "artists";
   const currentSubGenres = genre ? SUB_GENRES[genre] ?? [] : [];
 
-  const mixTitle = [genre && genreLabel(genre, language), country && countryName(country, language)].filter(Boolean).join(", ")
+  const place = city || (country && countryName(country, language));
+  const mixTitle = [subGenre || (genre && genreLabel(genre, language)), place].filter(Boolean).join(", ")
     || tr("Mixes du moment", "Trending mixes");
   const hasActiveFilters = !!(genre || country || subGenre || city);
   const nothingFound = !searchResults
@@ -174,7 +185,7 @@ function ExploreContent() {
     <div className="page">
       <PageHeader
         title={tr("Explorer", "Explore")}
-        description={tr("Cherchez un mix ou un DJ, par genre et par pays.", "Search mixes and DJs, by genre and by country.")}
+        description={tr("Cherchez un mix ou un DJ, par genre, par pays ou par ville.", "Search mixes and DJs, by genre, country or city.")}
         actions={hasActiveFilters && (
           <Button variant="secondary" onClick={clearAllFilters}>
             <X className="h-4 w-4" />
@@ -183,31 +194,28 @@ function ExploreContent() {
         )}
       />
 
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem] lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <Input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          leftIcon={<Search className="h-5 w-5" />}
-          aria-label={tr("Rechercher un mix ou un DJ", "Search mixes or DJs")}
-          placeholder={tr("Un titre, un DJ, un mot-clé", "A title, a DJ, a keyword")}
-          className="h-12 text-base"
-        />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_14rem_14rem]">
+        <div className="sm:col-span-2 lg:col-span-1">
+          <Input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            leftIcon={<Search className="h-5 w-5" />}
+            aria-label={tr("Rechercher un mix ou un DJ", "Search mixes or DJs")}
+            placeholder={tr("Un titre, un DJ, un mot-clé", "A title, a DJ, a keyword")}
+            className="h-12 text-base"
+          />
+        </div>
         <Select value={country} onChange={(e) => setCountry(e.target.value)} aria-label={tr("Pays", "Country")} className="h-12">
           <option value="">{tr("Tous les pays", "All countries")}</option>
           {COUNTRIES.map((code) => <option key={code} value={code}>{countryName(code, language)}</option>)}
         </Select>
-        {/* L'API ne filtre par ville que pendant une recherche de texte */}
-        {(hasSearchText || city) && (
-          <div className="sm:col-start-2">
-            <Select value={city} onChange={(e) => setCity(e.target.value)} aria-label={tr("Ville", "City")} className="h-12">
-              <option value="">{tr("Toutes les villes", "All cities")}</option>
-              {AFRICAN_CITIES.map((c) => (
-                <option key={c.city} value={c.city}>{c.city} ({countryName(c.countryCode, language)})</option>
-              ))}
-            </Select>
-          </div>
-        )}
+        <Select value={city} onChange={(e) => setCity(e.target.value)} aria-label={tr("Ville", "City")} className="h-12">
+          <option value="">{tr("Toutes les villes", "All cities")}</option>
+          {cities.map((c) => (
+            <option key={c.city} value={c.city}>{country ? c.city : `${c.city} (${countryName(c.countryCode, language)})`}</option>
+          ))}
+        </Select>
       </div>
 
       <ChipRow label="Genre" className="mt-4">
@@ -287,7 +295,7 @@ function ExploreContent() {
           )}
           {showArtists && (artistsLoading || filteredArtists.length > 0) && (
             <section>
-              <SectionHeader title={country ? tr(`DJ, ${countryName(country, language)}`, `DJs, ${countryName(country, language)}`) : tr("Des DJ à suivre", "DJs to follow")} />
+              <SectionHeader title={place ? tr(`DJ, ${place}`, `DJs, ${place}`) : tr("Des DJ à suivre", "DJs to follow")} />
               {artistsLoading ? (
                 <div className={ARTIST_GRID}>{Array.from({ length: 6 }, (_, i) => <ArtistCardSkeleton key={i} />)}</div>
               ) : (

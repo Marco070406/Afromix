@@ -5,6 +5,7 @@ export interface MixQuery {
   page?: number;
   pageSize?: number;
   genre?: string;
+  subGenre?: string;
   mixType?: string;
   country?: string;
   city?: string;
