@@ -233,6 +233,40 @@ export async function addPlaylistItem(
   return item;
 }
 
+// ─── Positions ────────────────────────────────────────────────────────────────
+
+interface PositionedItem {
+  id: string;
+  position: number;
+}
+
+const listPositions = (playlistId: string): Promise<PositionedItem[]> =>
+  prisma.playlistItem.findMany({
+    where: { playlistId },
+    orderBy: { position: "asc" },
+    select: { id: true, position: true },
+  });
+
+/**
+ * Numérote les titres de 0 à n-1 dans l'ordre donné. Deux titres ne peuvent jamais
+ * partager une position, même un instant : on les écarte donc tous au-delà des
+ * positions utilisées avant d'écrire les définitives.
+ */
+async function writePositions(playlistId: string, ordered: PositionedItem[]): Promise<void> {
+  if (ordered.length === 0) return;
+  const offset = Math.max(ordered.length, ...ordered.map((item) => item.position + 1));
+
+  await prisma.$transaction([
+    prisma.playlistItem.updateMany({
+      where: { playlistId },
+      data: { position: { increment: offset } },
+    }),
+    ...ordered.map((item, position) =>
+      prisma.playlistItem.updateMany({ where: { id: item.id, playlistId }, data: { position } })
+    ),
+  ]);
+}
+
 // ─── Remove item ──────────────────────────────────────────────────────────────
 
 export async function removePlaylistItem(
@@ -255,17 +289,7 @@ export async function removePlaylistItem(
   await prisma.playlistItem.delete({ where: { id: itemId } });
 
   // Recompacte les positions
-  const remaining = await prisma.playlistItem.findMany({
-    where: { playlistId },
-    orderBy: { position: "asc" },
-    select: { id: true },
-  });
-
-  await Promise.all(
-    remaining.map((r: { id: string }, i: number) =>
-      prisma.playlistItem.update({ where: { id: r.id }, data: { position: i } })
-    )
-  );
+  await writePositions(playlistId, await listPositions(playlistId));
 
   await cacheDel(`playlist:${playlistId}`);
 }
@@ -282,15 +306,17 @@ export async function reorderPlaylistItems(
     throw Object.assign(new Error("Playlist not found or not owned"), { status: 404 });
   }
 
-  // Met à jour chaque item dans une transaction
-  await prisma.$transaction(
-    input.items.map((item) =>
-      prisma.playlistItem.updateMany({
-        where: { id: item.id, playlistId },
-        data: { position: item.position },
-      })
-    )
+  // Les titres cités prennent la place demandée, les autres gardent leur ordre autour
+  const current = await listPositions(playlistId);
+  const requested = new Map(input.items.map((item) => [item.id, item.position]));
+  const moved = current
+    .filter((item) => requested.has(item.id))
+    .sort((a, b) => requested.get(a.id)! - requested.get(b.id)!);
+  const ordered = moved.reduce(
+    (items, item) => items.toSpliced(requested.get(item.id)!, 0, item),
+    current.filter((item) => !requested.has(item.id))
   );
+  await writePositions(playlistId, ordered);
 
   await cacheDel(`playlist:${playlistId}`);
 }
