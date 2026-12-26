@@ -202,32 +202,28 @@ export async function addPlaylistItem(
     throw Object.assign(new Error("Playlist not found or not owned"), { status: 404 });
   }
 
-  // Position auto = à la fin si non fournie
-  let position = input.position;
-  if (position == null) {
-    const last = await prisma.playlistItem.findFirst({
-      where: { playlistId },
-      orderBy: { position: "desc" },
-      select: { position: true },
-    });
-    position = (last?.position ?? -1) + 1;
-  } else {
-    // Shift les items existants à cette position vers le bas
-    await prisma.playlistItem.updateMany({
-      where: { playlistId, position: { gte: position } },
-      data: { position: { increment: 1 } },
-    });
-  }
+  // À la fin par défaut, ou si la position demandée dépasse la fin
+  const { _max } = await prisma.playlistItem.aggregate({ where: { playlistId }, _max: { position: true } });
+  const end = (_max.position ?? -1) + 1;
+  const position = Math.min(input.position ?? end, end);
 
-  const item = await prisma.playlistItem.create({
-    data: {
-      playlistId,
-      mixId: input.mixId,
-      trackId: input.trackId,
-      position,
-    },
-    include: itemContentSelect,
-  });
+  // Deux titres ne peuvent jamais partager une position, même un instant : les
+  // suivants passent d'abord au-delà des positions utilisées, puis reviennent d'un cran
+  const offset = end + 1;
+  const [, , item] = await prisma.$transaction([
+    prisma.playlistItem.updateMany({
+      where: { playlistId, position: { gte: position } },
+      data: { position: { increment: offset } },
+    }),
+    prisma.playlistItem.updateMany({
+      where: { playlistId, position: { gte: position + offset } },
+      data: { position: { decrement: offset - 1 } },
+    }),
+    prisma.playlistItem.create({
+      data: { playlistId, mixId: input.mixId, trackId: input.trackId, position },
+      include: itemContentSelect,
+    }),
+  ]);
 
   await cacheDel(`playlist:${playlistId}`);
   return item;

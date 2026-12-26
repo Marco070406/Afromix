@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DELETE as removeItem } from "@/app/(backend)/api/v1/playlists/[id]/items/route";
+import { DELETE as removeItem, POST as addItem } from "@/app/(backend)/api/v1/playlists/[id]/items/route";
 import { PATCH as reorder } from "@/app/(backend)/api/v1/playlists/[id]/items/reorder/route";
 import { GET as readPlaylist } from "@/app/(backend)/api/v1/playlists/[id]/route";
 import { prisma } from "@/lib/prisma";
@@ -52,6 +52,26 @@ describe("ordre d'une playlist", () => {
     const { id, ids } = await createPlaylist(owner, 5);
     expect((await owner.client.call(removeItem, { params: { id }, query: { itemId: ids[0] } })).status).toBeLessThan(300);
     expect(await storedOrder(id)).toEqual(ids.slice(1).map((itemId, position) => ({ id: itemId, position })));
+  });
+
+  test("ajouter un titre à une position précise décale les suivants", async () => {
+    const owner = await createListener();
+    const { id, ids } = await createPlaylist(owner, 4);
+    const dj = await createDj();
+    const add = async (position?: number) => {
+      const mix = await createPublishedMix(dj);
+      const response = await owner.client.call(addItem, { params: { id }, body: { mixId: mix.id, position } });
+      expect(response.status).toBe(201);
+      return (await prisma.playlistItem.findFirstOrThrow({ where: { playlistId: id, mixId: mix.id } })).id;
+    };
+
+    const middle = await add(1);
+    const first = await add(0);
+    const beyondEnd = await add(50);
+    const last = await add();
+
+    const expected = [first, ids[0], middle, ids[1], ids[2], ids[3], beyondEnd, last];
+    expect(await storedOrder(id)).toEqual(expected.map((itemId, position) => ({ id: itemId, position })));
   });
 
   test("un autre compte ne peut pas changer l'ordre", async () => {
