@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { cacheDel } from "@/lib/redis";
+import { publicContent, withPublicContent } from "@/lib/selectors";
 import type {
   CreatePlaylistInput,
   UpdatePlaylistInput,
@@ -93,7 +94,7 @@ export async function getPlaylist(
     where: { id },
     include: {
       user: { select: ownerSelect },
-      _count: { select: { items: true } },
+      _count: { select: { items: { where: withPublicContent } } },
     },
   });
 
@@ -116,7 +117,7 @@ export async function createPlaylist(
     data: { userId, ...input },
     include: {
       user: { select: ownerSelect },
-      _count: { select: { items: true } },
+      _count: { select: { items: { where: withPublicContent } } },
     },
   });
   return playlist;
@@ -145,7 +146,7 @@ export async function updatePlaylist(
     },
     include: {
       user: { select: ownerSelect },
-      _count: { select: { items: true } },
+      _count: { select: { items: { where: withPublicContent } } },
     },
   });
 
@@ -176,6 +177,7 @@ export async function getPlaylistWithItems(
     include: {
       user: { select: ownerSelect },
       items: {
+        where: withPublicContent,
         orderBy: { position: "asc" },
         include: itemContentSelect,
       },
@@ -201,6 +203,12 @@ export async function addPlaylistItem(
   if (!playlist || playlist.userId !== userId) {
     throw Object.assign(new Error("Playlist not found or not owned"), { status: 404 });
   }
+
+  const [mix, track] = await Promise.all([
+    input.mixId ? prisma.mix.count({ where: { id: input.mixId, ...publicContent } }) : 1,
+    input.trackId ? prisma.track.count({ where: { id: input.trackId, ...publicContent } }) : 1,
+  ]);
+  if (!mix || !track) throw Object.assign(new Error("Content not found"), { status: 404 });
 
   // À la fin par défaut, ou si la position demandée dépasse la fin
   const { _max } = await prisma.playlistItem.aggregate({ where: { playlistId }, _max: { position: true } });
@@ -340,7 +348,7 @@ export async function listUserPlaylists(
       orderBy: { updatedAt: "desc" },
       include: {
         user: { select: ownerSelect },
-        _count: { select: { items: true } },
+        _count: { select: { items: { where: withPublicContent } } },
       },
     }),
   ]);

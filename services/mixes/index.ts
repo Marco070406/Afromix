@@ -32,15 +32,14 @@ export async function listMixes(
   const cached = await cacheGet<PaginatedResponse<MixSummary>>(cacheKey);
   if (cached) return cached;
 
-  const { page, pageSize, genre, subGenre, mixType, country, city, status, artistId, q, sortBy, order } = query;
+  const { page, pageSize, genre, subGenre, mixType, country, city, artistId, q, sortBy, order } = query;
   const skip = (page - 1) * pageSize;
 
-  const isPublicListing = !status || status === "PUBLISHED";
   const where = {
-    status: status ?? ("PUBLISHED" as const),
+    status: "PUBLISHED" as const,
     artist: activeArtistFrom({ country, city }),
-    // For public listings, only show mixes that actually have audio
-    ...(isPublicListing && { audioUrl: { not: null } }),
+    // Only show mixes that actually have audio
+    audioUrl: { not: null },
     ...(genre && { genre }),
     ...(mixType && { mixType }),
     ...(subGenre && { AND: [matchesSubGenre(subGenre)] }),

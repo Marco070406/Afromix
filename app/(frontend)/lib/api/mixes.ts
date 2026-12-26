@@ -9,7 +9,6 @@ export interface MixQuery {
   mixType?: string;
   country?: string;
   city?: string;
-  status?: string;
   artistId?: string;
   q?: string;
   sortBy?: "publishedAt" | "playCount" | "likeCount";

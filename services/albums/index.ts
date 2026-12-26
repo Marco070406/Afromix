@@ -3,7 +3,7 @@ import { cacheGet, cacheSet, cacheDel } from "@/lib/redis";
 import { artistSelect } from "@/services/mixes";
 import type { CreateAlbumInput, UpdateAlbumInput, AlbumQuery } from "@/lib/validations/album";
 import type { AlbumDetail, AlbumSummary, PaginatedResponse } from "@/types/api";
-import { activeArtist } from "@/lib/selectors";
+import { activeArtist, publicContent } from "@/lib/selectors";
 import { deleteUnusedFiles } from "@/services/files";
 import { assertStatusChangeAllowed } from "@/services/moderation";
 
@@ -19,12 +19,11 @@ export async function listAlbums(
   const cached = await cacheGet<PaginatedResponse<AlbumSummary>>(cacheKey);
   if (cached) return cached;
 
-  const { page, pageSize, genre, status, artistId, q, sortBy, order } = query;
+  const { page, pageSize, genre, artistId, q, sortBy, order } = query;
   const skip = (page - 1) * pageSize;
 
   const where = {
-    status: status ?? ("PUBLISHED" as const),
-    ...((!status || status === "PUBLISHED") && { artist: activeArtist }),
+    ...publicContent,
     ...(genre && { genre }),
     ...(artistId && { artistId }),
     ...(q && {

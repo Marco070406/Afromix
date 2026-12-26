@@ -4,7 +4,7 @@ import { artistSelect } from "@/services/mixes";
 import { notifyFollowersNewTrack } from "@/services/notifications";
 import type { CreateTrackInput, UpdateTrackInput, TrackQuery } from "@/lib/validations/track";
 import type { TrackDetail, TrackSummary, PaginatedResponse } from "@/types/api";
-import { activeArtist } from "@/lib/selectors";
+import { activeArtist, publicContent } from "@/lib/selectors";
 import { deleteUnusedAudio, deleteUnusedFiles } from "@/services/files";
 import { assertStatusChangeAllowed } from "@/services/moderation";
 
@@ -20,12 +20,11 @@ export async function listTracks(
   const cached = await cacheGet<PaginatedResponse<TrackSummary>>(cacheKey);
   if (cached) return cached;
 
-  const { page, pageSize, genre, trackType, status, artistId, albumId, q, sortBy, order } = query;
+  const { page, pageSize, genre, trackType, artistId, albumId, q, sortBy, order } = query;
   const skip = (page - 1) * pageSize;
 
   const where = {
-    status: status ?? ("PUBLISHED" as const),
-    ...((!status || status === "PUBLISHED") && { artist: activeArtist }),
+    ...publicContent,
     ...(genre && { genre }),
     ...(trackType && { trackType }),
     ...(artistId && { artistId }),

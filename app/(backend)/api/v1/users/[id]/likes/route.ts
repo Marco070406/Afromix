@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { ok, unauthorized, forbidden, serverError } from "@/lib/response";
-import { artistSelect } from "@/lib/selectors";
+import { artistSelect, withPublicContent } from "@/lib/selectors";
 import { z } from "zod";
 import type { NextRequest } from "next/server";
 
@@ -37,6 +37,7 @@ export async function GET(
     const where = {
       userId: targetUserId,
       ...(type !== "all" && { targetType: type as "MIX" | "TRACK" }),
+      ...withPublicContent,
     };
 
     const [total, likes] = await Promise.all([

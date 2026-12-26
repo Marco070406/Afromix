@@ -2,6 +2,7 @@ import { limitOrNull } from "@/lib/redis";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { ok, created, badRequest, unauthorized, notFound, serverError } from "@/lib/response";
+import { publicContent } from "@/lib/selectors";
 import { notifyNewLike } from "@/services/notifications";
 import { z } from "zod";
 
@@ -36,7 +37,7 @@ export async function POST(request: Request): Promise<Response> {
 
     if (targetType === "MIX") {
       const mix = await prisma.mix.findUnique({
-        where: { id: targetId },
+        where: { id: targetId, ...publicContent },
         select: { id: true, title: true, slug: true, artist: { select: { userId: true } } },
       });
       if (!mix) return notFound("Mix not found");
@@ -45,7 +46,7 @@ export async function POST(request: Request): Promise<Response> {
       contentUrl = `/mixes/${mix.slug}`;
     } else {
       const track = await prisma.track.findUnique({
-        where: { id: targetId },
+        where: { id: targetId, ...publicContent },
         select: { id: true, title: true, artist: { select: { userId: true, slug: true } } },
       });
       if (!track) return notFound("Track not found");

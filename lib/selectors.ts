@@ -9,6 +9,11 @@ export const activeArtist = { user: { deletedAt: null } } as const;
 /** Contenu visible du public : publié, et son artiste n'est pas suspendu. */
 export const publicContent = { status: "PUBLISHED", artist: activeArtist } as const;
 
+/** Titre de playlist ou favori dont le mix ou le morceau est visible du public. */
+export const withPublicContent = {
+  OR: [{ mix: publicContent }, { track: publicContent }],
+};
+
 /** Artiste visible du public, au besoin limité à un pays ou à une ville. */
 export const activeArtistFrom = ({ country, city }: { country?: string; city?: string }) => ({
   ...activeArtist,

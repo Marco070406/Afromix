@@ -47,6 +47,7 @@ export const updateMixSchema = z.object({
   status: ContentStatusEnum.optional(),
 });
 
+// Pas de filtre par statut : ces listes sont publiques et ne montrent que le contenu publié
 export const mixQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
@@ -55,7 +56,6 @@ export const mixQuerySchema = z.object({
   subGenre: z.string().max(50).optional(),
   country: z.string().max(2).optional(),
   city: z.string().max(100).optional(),
-  status: ContentStatusEnum.optional(),
   artistId: z.string().optional(),
   q: z.string().max(100).optional(),
   sortBy: z.enum(["publishedAt", "playCount", "likeCount"]).default("publishedAt"),
