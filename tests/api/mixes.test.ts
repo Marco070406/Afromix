@@ -7,6 +7,8 @@ import { POST as play } from "@/app/(backend)/api/v1/mixes/[id]/play/route";
 import { DELETE as deleteMix, GET as getMix, PATCH as updateMix } from "@/app/(backend)/api/v1/mixes/[id]/route";
 import { GET as listMixes, POST as createMix } from "@/app/(backend)/api/v1/mixes/route";
 import { PUT as uploadFile } from "@/app/(backend)/api/v1/upload/local/route";
+import { mixTags } from "@/app/(frontend)/components/upload/mix-tags";
+import { SUB_GENRES } from "@/app/(frontend)/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { TestClient } from "../helpers/client";
 import { createDj, createListener, createPublishedMix, type TestDj } from "../helpers/factories";
@@ -47,6 +49,25 @@ describe("envoi d'un mix", () => {
     expect(seen.data).toMatchObject({ title: "Nuit à Lomé", status: "PUBLISHED", audioUrl: `/uploads/${key}` });
     const list = await visitor.call(listMixes);
     expect(list.data.map((m: { id: string }) => m.id)).toContain(mix.id);
+  });
+
+  test("le sous-genre choisi à l'envoi permet de retrouver le mix dans Explorer", async () => {
+    const dj = await createDj();
+    const mix = await createDraft(dj, { genre: "KIZOMBA", tags: mixTags("Urban Kiz", "club, urban kiz") });
+    await sendAudio(dj, mix.id);
+    expect((await publish(dj, mix.id)).data.tags).toEqual(["Urban Kiz", "club"]);
+
+    const found = async (subGenre: string) =>
+      (await new TestClient().call(listMixes, { query: { genre: "KIZOMBA", subGenre } })).data.map((m: { id: string }) => m.id);
+    expect(await found("Urban Kiz")).toEqual([mix.id]);
+    expect(await found("Semba")).toEqual([]);
+  });
+
+  test("tous les sous-genres proposés sont acceptés comme mots-clés", async () => {
+    const dj = await createDj();
+    for (const [genre, names] of Object.entries(SUB_GENRES)) {
+      for (const name of names) await createDraft(dj, { genre, tags: mixTags(name, "") });
+    }
   });
 
   test("un mix sans audio ne peut pas être publié", async () => {

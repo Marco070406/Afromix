@@ -1,24 +1,34 @@
 "use client";
 
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
+import { MAX_TAG_LENGTH, MAX_TAGS, mixTags } from "@/app/(frontend)/components/upload/mix-tags";
 import { StepFooter, StepTitle } from "@/app/(frontend)/components/upload/step-shell";
 import { Button } from "@/app/(frontend)/components/ui/button";
 import { Input } from "@/app/(frontend)/components/ui/input";
 import { Select } from "@/app/(frontend)/components/ui/select";
 import { Textarea } from "@/app/(frontend)/components/ui/textarea";
 import { mixesApi } from "@/app/(frontend)/lib/api/mixes";
-import { GENRE_LABELS, genreLabel, MIX_TYPE_LABELS } from "@/app/(frontend)/lib/utils";
+import { cn, GENRE_LABELS, genreLabel, MIX_TYPE_LABELS, SUB_GENRES } from "@/app/(frontend)/lib/utils";
 import { useI18n, type Translate } from "@/app/(frontend)/providers/i18n-provider";
 
 const makeSchema = (tr: Translate) => z.object({
   title: z.string().min(2, tr("Le titre doit comporter au moins 2 caractères", "The title needs at least 2 characters")).max(100),
   description: z.string().max(2000).optional(),
   genre: z.string().min(1),
+  subGenre: z.string().optional(),
   mixType: z.string().min(1),
   tags: z.string().optional(),
+}).superRefine(({ subGenre, tags: rawTags }, ctx) => {
+  const tags = mixTags(subGenre, rawTags);
+  if (tags.length > MAX_TAGS) {
+    const max = subGenre ? MAX_TAGS - 1 : MAX_TAGS;
+    ctx.addIssue({ code: "custom", path: ["tags"], message: tr(`${max} mots-clés au maximum`, `${max} tags at most`) });
+  } else if (tags.some((tag) => tag.length > MAX_TAG_LENGTH)) {
+    ctx.addIssue({ code: "custom", path: ["tags"], message: tr(`${MAX_TAG_LENGTH} caractères au maximum par mot-clé`, `${MAX_TAG_LENGTH} characters at most per tag`) });
+  }
 });
 export type MixDetails = z.infer<ReturnType<typeof makeSchema>>;
 
@@ -35,14 +45,15 @@ interface StepDetailsProps {
 
 export function StepDetails({ draft, onDone }: StepDetailsProps) {
   const { language, tr } = useI18n();
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<MixDetails>({
+  const { register, handleSubmit, control, setValue, formState: { errors, isSubmitting } } = useForm<MixDetails>({
     resolver: zodResolver(makeSchema(tr)),
-    defaultValues: draft?.details ?? { title: "", description: "", tags: "", genre: "AFROBEATS", mixType: "DJ_MIX" },
+    defaultValues: draft?.details ?? { title: "", description: "", tags: "", genre: "AFROBEATS", subGenre: "", mixType: "DJ_MIX" },
   });
+  const subGenres = SUB_GENRES[useWatch({ control, name: "genre" })] ?? [];
 
   const save = async (details: MixDetails) => {
-    const { tags: rawTags, ...rest } = details;
-    const payload = { ...rest, tags: (rawTags ?? "").split(",").map((t) => t.trim()).filter(Boolean) };
+    const { tags: rawTags, subGenre, ...rest } = details;
+    const payload = { ...rest, tags: mixTags(subGenre, rawTags) };
     try {
       if (draft) {
         // Retour en arrière : on corrige le brouillon au lieu d'en créer un second
@@ -69,15 +80,21 @@ export function StepDetails({ draft, onDone }: StepDetailsProps) {
           placeholder={tr("Où et quand ce set a été joué, ce qu'on y entend…", "Where and when you played it, what's in it…")}
           {...register("description")}
         />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Select label={tr("Genre", "Genre")} error={errors.genre?.message} {...register("genre")}>
+        <div className={cn("grid gap-5", subGenres.length > 0 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+          <Select label={tr("Genre", "Genre")} error={errors.genre?.message} {...register("genre", { onChange: () => setValue("subGenre", "") })}>
             {Object.keys(GENRE_LABELS).map((id) => <option key={id} value={id}>{genreLabel(id, language)}</option>)}
           </Select>
+          {subGenres.length > 0 && (
+            <Select label={tr("Sous-genre", "Sub-genre")} {...register("subGenre")}>
+              <option value="">{tr("Non précisé", "Not specified")}</option>
+              {subGenres.map((name) => <option key={name} value={name}>{name}</option>)}
+            </Select>
+          )}
           <Select label={tr("Type de set", "Type of set")} error={errors.mixType?.message} {...register("mixType")}>
             {Object.entries(MIX_TYPE_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </Select>
         </div>
-        <Input label={tr("Mots-clés, séparés par des virgules (facultatif)", "Tags, separated by commas (optional)")} placeholder="afrobeats, club, live, accra" {...register("tags")} />
+        <Input label={tr("Mots-clés, séparés par des virgules (facultatif)", "Tags, separated by commas (optional)")} placeholder="afrobeats, club, live, accra" error={errors.tags?.message} {...register("tags")} />
       </div>
       <StepFooter>
         <Button type="submit" isLoading={isSubmitting}>{tr("Continuer vers l'audio", "Continue to audio")}</Button>

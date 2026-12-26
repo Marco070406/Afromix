@@ -22,7 +22,7 @@ export function StepPublish({ draft, artistName, duration, trackCount, onBack }:
   const { language, tr } = useI18n();
   const router = useRouter();
   const [publishing, setPublishing] = useState(false);
-  const { title, genre, mixType } = draft.details;
+  const { title, genre, subGenre, mixType } = draft.details;
 
   const publish = async () => {
     setPublishing(true);
@@ -40,6 +40,7 @@ export function StepPublish({ draft, artistName, duration, trackCount, onBack }:
     { label: tr("Titre", "Title"), value: title },
     { label: "DJ", value: artistName },
     { label: tr("Genre", "Genre"), value: genreLabel(genre, language) },
+    { label: tr("Sous-genre", "Sub-genre"), value: subGenre },
     { label: tr("Type de set", "Type of set"), value: MIX_TYPE_LABELS[mixType] ?? mixType },
     { label: tr("Durée", "Length"), value: duration ? formatDuration(duration) : null },
     { label: "Tracklist", value: tr(`${trackCount} morceau${trackCount > 1 ? "x" : ""}`, `${trackCount} track${trackCount === 1 ? "" : "s"}`) },
