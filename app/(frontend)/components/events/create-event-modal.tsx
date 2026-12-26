@@ -1,27 +1,20 @@
 "use client";
 
 import { useState, useRef, useCallback } from "react";
-import { createPortal } from "react-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  X,
-  Calendar,
-  MapPin,
-  Ticket,
-  Image as ImageIcon,
-  Sparkles,
-  Loader2,
-  User,
-  Upload,
-  Trash2,
-} from "lucide-react";
+import { Trash2, Upload } from "lucide-react";
 import { uploadErrorMessage, uploadImage } from "@/app/(frontend)/lib/upload-image";
 import { eventsApi, type CreateEventInput } from "@/app/(frontend)/lib/api/events";
 import { artistsApi } from "@/app/(frontend)/lib/api/artists";
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { toast } from "sonner";
-import { useIsClient } from "@/app/(frontend)/hooks/use-is-client";
+import { Button } from "@/app/(frontend)/components/ui/button";
+import { Input } from "@/app/(frontend)/components/ui/input";
+import { Modal } from "@/app/(frontend)/components/ui/modal";
+import { Select } from "@/app/(frontend)/components/ui/select";
+import { Textarea } from "@/app/(frontend)/components/ui/textarea";
+import { cn } from "@/app/(frontend)/lib/utils";
 
 interface CreateEventModalProps {
   isOpen: boolean;
@@ -32,7 +25,6 @@ export function CreateEventModal({ isOpen, onClose }: CreateEventModalProps) {
   const { isAdmin } = useAuth();
   const { language, tr } = useI18n();
   const queryClient = useQueryClient();
-  const mounted = useIsClient();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [venue, setVenue] = useState("");
@@ -216,328 +208,97 @@ export function CreateEventModal({ isOpen, onClose }: CreateEventModalProps) {
 
   const isBusy = isSubmitting || coverUploading || createMutation.isPending;
 
-  if (!isOpen || !mounted) return null;
+  if (!isOpen) return null;
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/85 backdrop-blur-md animate-fade-in"
-      onClick={handleClose}
+  return (
+    <Modal
+      title={tr("Créer un événement", "Create an event")}
+      description={isAdmin
+        ? tr("Il sera publié tout de suite.", "It will be published right away.")
+        : tr("Il sera visible après validation par l'équipe AfroMix.", "It will appear once the AfroMix team approves it.")}
+      onClose={handleClose}
     >
-      <div
-        className="relative w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl bg-[#111318] border border-white/10 p-6 sm:p-8 shadow-2xl text-white space-y-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Close Button */}
-        <button
-          onClick={handleClose}
-          className="absolute top-5 right-5 h-9 w-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white transition-colors"
-        >
-          <X className="h-5 w-5" />
-        </button>
-
-        {/* Modal Header */}
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 text-xs font-semibold">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>{isAdmin ? "Admin & DJ Events" : "Espace DJ"}</span>
-          </div>
-          <h2 className="text-2xl font-bold tracking-tight text-white">
-            {language === "fr" ? "Créer un nouvel événement" : "Create a New Event"}
-          </h2>
-          <p className="text-xs sm:text-sm text-zinc-400">
-            {language === "fr"
-              ? tr("Publiez vos concerts, festivals, tournées et sets DJ pour vos fans.", "Post your concerts, festivals, tours and DJ sets for your fans.")
-              : "Publish your concerts, festivals, tours, and DJ sets for your fans."}
-          </p>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <Input
+          label={tr("Titre", "Title")}
+          required
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={tr("ex. Nuit Amapiano", "e.g. Amapiano Night")}
+        />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Input type="datetime-local" label={tr("Début", "Starts")} required value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+          <Input type="datetime-local" label={tr("Fin (facultatif)", "Ends (optional)")} value={endAt} onChange={(e) => setEndAt(e.target.value)} />
         </div>
+        <div className="grid gap-5 sm:grid-cols-3">
+          <Input label={tr("Salle", "Venue")} value={venue} onChange={(e) => setVenue(e.target.value)} placeholder={tr("ex. Palais des Congrès", "e.g. Palais des Congrès")} />
+          <Input label={tr("Ville", "City")} value={city} onChange={(e) => setCity(e.target.value)} placeholder={tr("ex. Lomé", "e.g. Lomé")} />
+          <Input label={tr("Pays", "Country")} value={country} onChange={(e) => setCountry(e.target.value)} placeholder={tr("ex. Togo", "e.g. Togo")} />
+        </div>
+        <Input type="url" label={tr("Lien de billetterie", "Ticket link")} value={ticketUrl} onChange={(e) => setTicketUrl(e.target.value)} placeholder="https://shotgun.live/..." />
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Title */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-              {language === "fr" ? "Titre de l'événement *" : "Event Title *"}
-            </label>
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={language === "fr" ? "ex: Afro Nation Festival 2026" : "e.g. Afro Nation Festival 2026"}
-              className="w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all"
-            />
-          </div>
-
-          {/* Dates row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-purple-400" />
-                {language === "fr" ? "Date & Heure de début *" : "Start Date & Time *"}
-              </label>
-              <input
-                type="datetime-local"
-                required
-                value={startAt}
-                onChange={(e) => setStartAt(e.target.value)}
-                className="w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all [color-scheme:dark]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-zinc-400" />
-                {language === "fr" ? "Date & Heure de fin (optionnel)" : "End Date & Time (optional)"}
-              </label>
-              <input
-                type="datetime-local"
-                value={endAt}
-                onChange={(e) => setEndAt(e.target.value)}
-                className="w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all [color-scheme:dark]"
-              />
-            </div>
-          </div>
-
-          {/* Location row */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-purple-400" />
-                {language === "fr" ? "Lieu / Salle" : "Venue"}
-              </label>
-              <input
-                type="text"
-                value={venue}
-                onChange={(e) => setVenue(e.target.value)}
-                placeholder={tr("ex: Palais des Congrès", "e.g. Palais des Congrès")}
-                className="w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                {language === "fr" ? "Ville" : "City"}
-              </label>
-              <input
-                type="text"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder={tr("ex: Lomé, Paris, Accra", "e.g. Lomé, Paris, Accra")}
-                className="w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                {language === "fr" ? "Pays" : "Country"}
-              </label>
-              <input
-                type="text"
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                placeholder={tr("ex: Togo, France, Ghana", "e.g. Togo, France, Ghana")}
-                className="w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all"
-              />
-            </div>
-          </div>
-
-          {/* Ticket URL */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1.5">
-              <Ticket className="h-3.5 w-3.5 text-pink-400" />
-              {language === "fr" ? "Lien Billetterie" : "Ticket Link"}
-            </label>
-            <input
-              type="url"
-              value={ticketUrl}
-              onChange={(e) => setTicketUrl(e.target.value)}
-              placeholder="https://shotgun.live/..."
-              className="w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all"
-            />
-          </div>
-
-          {/* Cover Image Upload Zone */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1.5">
-              <ImageIcon className="h-3.5 w-3.5 text-amber-400" />
-              {language === "fr" ? "Affiche / Cover de l'événement" : "Event Cover Image"}
-            </label>
-
-            {coverPreview ? (
-              /* ── Preview Mode ── */
-              <div className="relative group rounded-2xl overflow-hidden border border-white/10 bg-white/[0.02]">
-                {/* Aperçu local du fichier choisi : next/image n'apporte rien ici */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={coverPreview}
-                  alt={tr("Cover preview", tr("Cover preview", "Cover preview"))}
-                  className="w-full h-48 object-cover"
-                />
-                {/* Upload progress overlay */}
-                {coverUploading && (
-                  <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-3">
-                    <Loader2 className="h-8 w-8 text-purple-400 animate-spin" />
-                    <div className="w-3/4 bg-white/10 rounded-full h-2">
-                      <div
-                        className="h-2 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 transition-all duration-300"
-                        style={{ width: `${coverUploadProgress}%` }}
-                      />
-                    </div>
-                    <p className="text-xs text-zinc-300">
-                      {coverUploadProgress}% {language === "fr" ? "uploadé..." : "uploaded..."}
-                    </p>
-                  </div>
-                )}
-                {/* Gradient overlay with file info */}
-                {!coverUploading && (
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-4">
-                    <div className="flex items-center justify-between w-full">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-white truncate">
-                          {coverFile?.name}
-                        </p>
-                        <p className="text-xs text-zinc-400">
-                          {coverFile && `${(coverFile.size / (1024 * 1024)).toFixed(1)} MB`}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={removeCover}
-                        className="flex-shrink-0 h-9 w-9 rounded-full bg-red-500/20 hover:bg-red-500/40 border border-red-500/30 flex items-center justify-center text-red-400 hover:text-red-300 transition-colors"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                )}
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-zinc-200">{tr("Affiche", "Poster")}</p>
+          {coverPreview ? (
+            <div className="relative overflow-hidden rounded-2xl bg-surface-2">
+              {/* Aperçu local du fichier choisi : next/image n'apporte rien ici */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={coverPreview} alt={tr("Aperçu de l'affiche", "Poster preview")} className="h-52 w-full object-cover" />
+              <div className="flex items-center justify-between gap-3 px-4 py-2">
+                <p className="min-w-0 truncate text-sm text-zinc-200">
+                  {coverUploading ? tr(`Envoi de l'affiche, ${coverUploadProgress} %`, `Uploading poster, ${coverUploadProgress}%`) : coverFile?.name}
+                </p>
+                <Button type="button" variant="ghost" size="icon" onClick={removeCover} disabled={isBusy} aria-label={tr("Retirer l'affiche", "Remove poster")}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
               </div>
-            ) : (
-              /* ── Drag & Drop Zone ── */
-              <div
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`relative cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-all duration-300 ${
-                  isDragging
-                    ? "border-purple-500 bg-purple-500/10 scale-[1.01]"
-                    : "border-white/[0.12] hover:border-purple-500/40 hover:bg-white/[0.02]"
-                }`}
-              >
-                <div className="flex flex-col items-center gap-3">
-                  <div
-                    className={`h-14 w-14 rounded-2xl flex items-center justify-center transition-colors duration-300 ${
-                      isDragging
-                        ? "bg-purple-500/20 text-purple-400"
-                        : "bg-white/[0.04] text-zinc-500"
-                    }`}
-                  >
-                    <Upload className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-white">
-                      {isDragging
-                        ? language === "fr"
-                          ? tr("Déposez l'image ici...", "Drop the image here...")
-                          : "Drop image here..."
-                        : language === "fr"
-                        ? tr("Glissez-déposez ou cliquez pour importer", "Drag and drop or click to upload")
-                        : "Drag & drop or click to upload"}
-                    </p>
-                    <p className="text-xs text-zinc-500 mt-1">
-                      {tr("JPEG, PNG, WebP — max 10 MB", tr("JPEG, PNG, WebP — max 10 MB", "JPEG, PNG, WebP — max 10 MB"))}
-                    </p>
-                  </div>
-                </div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={handleFileInputChange}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* If ADMIN: Option to associate with a DJ */}
-          {isAdmin && (
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1.5">
-                <User className="h-3.5 w-3.5 text-purple-400" />
-                {language === "fr" ? "Associer à un DJ (Optionnel pour l'Admin)" : "Assign to a DJ (Optional for Admin)"}
-              </label>
-              <select
-                value={selectedArtistId}
-                onChange={(e) => setSelectedArtistId(e.target.value)}
-                className="w-full h-11 px-4 rounded-xl bg-zinc-900 border border-white/10 text-white text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all [color-scheme:dark] [&>option]:bg-zinc-900 [&>option]:text-white"
-              >
-                <option value="">
-                  {language === "fr" ? "-- Événement général AfroMix (sans DJ spécifique) --" : "-- General AfroMix Event (no specific DJ) --"}
-                </option>
-                {artists.map((art) => (
-                  <option key={art.id} value={art.id}>
-                    {art.stageName} {art.country ? `(${art.country})` : ""}
-                  </option>
-                ))}
-              </select>
+              {coverUploading && (
+                <div className="h-1 origin-left bg-brand-gradient transition-transform" style={{ transform: `scaleX(${coverUploadProgress / 100})` }} />
+              )}
             </div>
-          )}
-
-          {/* Description */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-              Description
-            </label>
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={
-                language === "fr"
-                  ? tr("Détails sur l'événement, programmation, informations pratiques...", "Event details, line-up, practical info...")
-                  : "Event details, lineup, venue instructions..."
-              }
-              className="w-full p-4 rounded-xl bg-white/[0.04] border border-white/10 text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all resize-none"
-            />
-          </div>
-
-          {/* Submit Actions */}
-          <div className="pt-2 flex items-center justify-end gap-3">
+          ) : (
             <button
               type="button"
-              onClick={handleClose}
-              disabled={isBusy}
-              className="px-5 py-2.5 rounded-full text-sm font-semibold text-zinc-400 hover:text-white bg-white/[0.05] hover:bg-white/[0.10] transition-colors disabled:opacity-50"
-            >
-              {language === "fr" ? "Annuler" : "Cancel"}
-            </button>
-            <button
-              type="submit"
-              disabled={isBusy}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 hover:opacity-95 shadow-lg shadow-purple-600/30 transition-all disabled:opacity-50"
-            >
-              {isBusy ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>
-                    {coverUploading
-                      ? language === "fr"
-                        ? "Upload de l'image..."
-                        : "Uploading image..."
-                      : language === "fr"
-                      ? tr("Création en cours...", "Creating...")
-                      : "Creating..."}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4" />
-                  <span>{language === "fr" ? "Publier l'événement" : "Publish Event"}</span>
-                </>
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className={cn(
+                "flex w-full flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-8 text-center",
+                isDragging ? "border-brand bg-brand/10" : "border-line-strong hover:border-white/40 hover:bg-white/[0.03]"
               )}
+            >
+              <Upload className="h-6 w-6 text-subtle" />
+              <span className="text-sm font-medium text-white">
+                {isDragging ? tr("Déposez l'image ici", "Drop the image here") : tr("Choisissez une image ou déposez-la ici", "Choose an image or drop it here")}
+              </span>
+              <span className="text-xs text-muted">{tr("JPEG, PNG ou WebP, 10 Mo maximum", "JPEG, PNG or WebP, 10 MB max")}</span>
             </button>
-          </div>
-        </form>
-      </div>
-    </div>,
-    document.body
+          )}
+          <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleFileInputChange} />
+        </div>
+
+        {isAdmin && (
+          <Select label={tr("DJ associé (facultatif)", "Linked DJ (optional)")} value={selectedArtistId} onChange={(e) => setSelectedArtistId(e.target.value)}>
+            <option value="">{tr("Aucun, événement AfroMix", "None, AfroMix event")}</option>
+            {artists.map((art) => (
+              <option key={art.id} value={art.id}>{art.stageName} {art.country ? `(${art.country})` : ""}</option>
+            ))}
+          </Select>
+        )}
+        <Textarea
+          label={tr("Description", "Description")}
+          rows={4}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder={tr("Programmation, horaires, informations pratiques", "Line-up, times, practical info")}
+        />
+
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
+          <Button type="button" variant="ghost" onClick={handleClose} disabled={isBusy}>{tr("Annuler", "Cancel")}</Button>
+          <Button type="submit" isLoading={isBusy}>{tr("Publier l'événement", "Publish event")}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

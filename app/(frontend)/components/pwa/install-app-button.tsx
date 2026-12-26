@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { Download, PlusSquare, Share, X, MonitorDown } from "lucide-react";
+import { Download, PlusSquare, Share, MonitorDown } from "lucide-react";
 import { toast } from "sonner";
 import { initPwa, promptInstall, useInstallMode } from "@/app/(frontend)/lib/pwa";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
-import { AfromixSymbol } from "@/app/(frontend)/components/brand/afromix-logo";
+import { Button } from "@/app/(frontend)/components/ui/button";
+import { Modal } from "@/app/(frontend)/components/ui/modal";
+import { Panel } from "@/app/(frontend)/components/ui/panel";
 import { cn } from "@/app/(frontend)/lib/utils";
 
 /** Monté une fois dans le layout : capture l'invite d'installation et enregistre le service worker. */
@@ -45,14 +46,10 @@ export function InstallAppButton({ variant, onDone }: { variant: Variant; onDone
 
   const button =
     variant === "card" ? (
-      <button
-        type="button"
-        onClick={handleClick}
-        className="inline-flex items-center gap-2 rounded-full bg-brand-gradient px-5 h-10 text-sm font-semibold text-white shadow-lg shadow-brand/20"
-      >
+      <Button onClick={handleClick}>
         <Download className="h-4 w-4" />
         {label}
-      </button>
+      </Button>
     ) : variant === "sidebar-collapsed" ? (
       <button
         type="button"
@@ -87,22 +84,13 @@ export function InstallAppButton({ variant, onDone }: { variant: Variant; onDone
   return (
     <>
       {button}
-      {/* Portail vers <body> : dans le menu mobile (animé et défilant), une fenêtre fixe
-          serait sinon enfermée et coupée par son conteneur */}
-      {showHelp &&
-        createPortal(<InstallHelp mode={mode} onClose={() => { setShowHelp(false); onDone?.(); }} />, document.body)}
+      {showHelp && <InstallHelp mode={mode} onClose={() => { setShowHelp(false); onDone?.(); }} />}
     </>
   );
 }
 
 function InstallHelp({ mode, onClose }: { mode: "ios" | "macos-safari" | "prompt"; onClose: () => void }) {
   const { tr } = useI18n();
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const steps =
     mode === "ios"
@@ -118,79 +106,45 @@ function InstallHelp({ mode, onClose }: { mode: "ios" | "macos-safari" | "prompt
         ];
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/60 p-4" onClick={onClose} role="presentation">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="install-help-title"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-2xl bg-surface border border-line-strong p-6 shadow-2xl animate-fade-in-up"
-      >
-        <div className="flex items-start justify-between gap-4 mb-5">
-          <div className="flex items-center gap-3">
-            <AfromixSymbol size={40} />
-            <h2 id="install-help-title" className="text-lg font-bold text-white">
-              {tr("Installer AfroMix", "Install AfroMix")}
-            </h2>
-          </div>
-          <button type="button" onClick={onClose} aria-label={tr("Fermer", "Close")} className="text-subtle hover:text-white">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <ol className="space-y-4">
-          {steps.map(({ icon: Icon, text }, i) => (
-            <li key={i} className="flex items-center gap-3">
-              <span className="h-9 w-9 rounded-lg bg-surface-3 border border-line-strong flex items-center justify-center flex-shrink-0">
-                <Icon className="h-4 w-4 text-brand" />
-              </span>
-              <span className="text-sm text-zinc-200">{text}</span>
-            </li>
-          ))}
-        </ol>
-        <p className="mt-5 text-xs text-subtle">
-          {tr("Aucune boutique d'applications : l'installation est gratuite et se fait depuis le navigateur.", "No app store needed: installing is free and happens in your browser.")}
-        </p>
-      </div>
-    </div>
+    <Modal title={tr("Installer AfroMix", "Install AfroMix")} onClose={onClose} size="sm">
+      <ol className="space-y-5">
+        {steps.map(({ icon: Icon, text }, i) => (
+          <li key={text} className="flex items-center gap-4">
+            <span aria-hidden className="type-poster w-6 flex-shrink-0 text-4xl text-white">{i + 1}</span>
+            <span className="flex-1 text-zinc-200">{text}</span>
+            <Icon aria-hidden className="h-5 w-5 flex-shrink-0 text-muted" />
+          </li>
+        ))}
+      </ol>
+      <p className="mt-6 text-sm text-muted">
+        {tr("L'installation est gratuite et se fait depuis le navigateur, sans boutique d'applications.", "Installing is free and happens in your browser, no app store needed.")}
+      </p>
+    </Modal>
   );
 }
 
-/** Section des Paramètres : toujours visible, adaptée à l'état d'installation. */
+/** Section des réglages : toujours visible, adaptée à l'état d'installation. */
 export function InstallAppSection() {
   const { tr } = useI18n();
   const mode = useInstallMode();
 
   return (
-    <div className="rounded-3xl bg-surface border border-line p-6 space-y-4">
-      <div className="flex items-center gap-3 pb-3 border-b border-line">
-        <AfromixSymbol size={40} />
-        <div>
-          <h2 className="text-base font-bold text-white">{tr("Application AfroMix", "AfroMix app")}</h2>
-          <p className="text-xs text-muted">
-            {tr("Installez AfroMix comme une app, sans passer par une boutique.", "Install AfroMix like an app, no app store needed.")}
-          </p>
-        </div>
-      </div>
+    <Panel
+      title={tr("Application AfroMix", "AfroMix app")}
+      description={tr("Lancement depuis l'écran d'accueil, en plein écran.", "Launch from your home screen, full screen.")}
+    >
       {mode === "installed" ? (
         <p className="text-sm text-emerald-400">{tr("AfroMix est installé sur cet appareil.", "AfroMix is installed on this device.")}</p>
       ) : mode === "unavailable" ? (
-        <p className="text-sm text-muted">
+        <p className="max-w-[60ch] text-sm text-muted">
           {tr(
             "Ce navigateur ne propose pas l'installation. Ouvrez AfroMix dans Chrome, Edge (ordinateur, Android) ou Safari (iPhone, iPad, Mac).",
             "This browser doesn't offer installation. Open AfroMix in Chrome, Edge (desktop, Android) or Safari (iPhone, iPad, Mac)."
           )}
         </p>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="text-sm text-muted max-w-sm">
-            {tr(
-              "Lancement depuis l'écran d'accueil, plein écran, sans barre de navigateur.",
-              "Launch from your home screen, full screen, without the browser bar."
-            )}
-          </p>
-          <InstallAppButton variant="card" />
-        </div>
+        <InstallAppButton variant="card" />
       )}
-    </div>
+    </Panel>
   );
 }

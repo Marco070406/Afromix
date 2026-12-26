@@ -10,18 +10,14 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon: Icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
-      {Icon && (
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/[0.04] text-zinc-600">
-          <Icon className="h-8 w-8" />
-        </div>
-      )}
+    <div className="flex flex-col items-start gap-4 rounded-2xl border border-dashed border-line-strong px-6 py-10 sm:px-10">
+      {Icon && <Icon aria-hidden className="h-7 w-7 text-subtle" />}
       <div>
-        <p className="text-base font-medium text-zinc-300">{title}</p>
-        {description && <p className="mt-1 text-sm text-zinc-500">{description}</p>}
+        <p className="font-display text-xl font-bold text-white [font-stretch:84%]">{title}</p>
+        {description && <p className="mt-1 max-w-[52ch] text-sm text-muted">{description}</p>}
       </div>
       {action && (
-        <Button variant="secondary" size="sm" onClick={action.onClick}>
+        <Button variant="secondary" onClick={action.onClick}>
           {action.label}
         </Button>
       )}

@@ -8,14 +8,9 @@ import {
   Search,
   X,
   Loader2,
-  Music2,
-  User,
   ArrowRight,
   Play,
   Pause,
-  Sparkles,
-  Globe,
-  Flame,
   Music,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -23,7 +18,7 @@ import { mixesApi } from "@/app/(frontend)/lib/api/mixes";
 import { artistsApi } from "@/app/(frontend)/lib/api/artists";
 import { usePlayer } from "@/app/(frontend)/providers/player-provider";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
-import { formatDuration, genreLabel } from "@/app/(frontend)/lib/utils";
+import { formatDuration, genreLabel, countryName } from "@/app/(frontend)/lib/utils";
 import { GENRES_WITH_ICONS } from "@/app/(frontend)/lib/genre-icons";
 
 const ALL_GENRES = GENRES_WITH_ICONS;
@@ -145,6 +140,7 @@ export function SearchBar() {
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none z-10" />
         <input
           type="text"
+          aria-label={tr("Rechercher un mix, un DJ, un genre ou un pays", "Search mixes, DJs, genres or countries")}
           value={query}
           autoComplete="off"
           autoCorrect="off"
@@ -157,9 +153,9 @@ export function SearchBar() {
           onKeyDown={(e) => {
             if (e.key === "Escape") setIsOpen(false);
           }}
-          placeholder={language === "fr" ? "Chercher mixes, DJs, genres, pays..." : "Search mixes, DJs, genres, countries..."}
+          placeholder={language === "fr" ? "Chercher mixes, DJ, genres, pays..." : "Search mixes, DJs, genres, countries..."}
           style={{ paddingLeft: "44px", paddingRight: "40px" }}
-          className="w-full h-10 rounded-full bg-white/[0.07] border border-white/[0.08] text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-purple-500/60 focus:ring-2 focus:ring-purple-500/20 transition-all shadow-inner"
+          className="w-full h-10 rounded-full bg-surface-2 border border-transparent hover:border-line-strong text-sm text-white placeholder:text-zinc-500 "
         />
 
         {isLoading ? (
@@ -168,7 +164,8 @@ export function SearchBar() {
           <button
             type="button"
             onClick={handleClear}
-            className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 rounded-full flex items-center justify-center text-zinc-400 hover:text-white transition-colors"
+            aria-label={tr("Effacer la recherche", "Clear search")}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-white transition-colors"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -177,27 +174,24 @@ export function SearchBar() {
 
       {/* Dropdown Suggestions */}
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-2xl bg-[#111318]/95 backdrop-blur-2xl border border-white/[0.08] shadow-2xl overflow-hidden animate-fade-in-up">
+        <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-2xl bg-surface border border-line-strong shadow-2xl overflow-hidden animate-slide-down max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:mt-0">
           {/* Quick Explore view on Focus (when query is empty or 1 char) */}
           {!isQueryValid ? (
             <div className="p-4 space-y-4">
               {/* Popular Genres */}
               <div>
-                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
-                  <Flame className="h-3.5 w-3.5 text-amber-400" />
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400 mb-2">
                   <span>{language === "fr" ? "Genres populaires" : "Popular Genres"}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {ALL_GENRES.slice(0, 6).map((g) => {
-                    const Icon = g.icon;
                     return (
                       <button
                         key={g.id}
                         type="button"
                         onClick={() => handleSelectGenre(g.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white hover:bg-purple-600/20 hover:border-purple-500/30 transition-all"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-surface-3 text-zinc-200 hover:text-white hover:bg-white/15"
                       >
-                        <Icon className="h-3 w-3 text-purple-400" />
                         <span>{g.name}</span>
                       </button>
                     );
@@ -207,8 +201,7 @@ export function SearchBar() {
 
               {/* Popular Countries */}
               <div className="pt-2 border-t border-white/[0.06]">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
-                  <Globe className="h-3.5 w-3.5 text-purple-400" />
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400 mb-2">
                   <span>{language === "fr" ? "Explorer par Pays" : "Explore by Country"}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -217,11 +210,8 @@ export function SearchBar() {
                       key={c.code}
                       type="button"
                       onClick={() => handleSelectCountry(c.code)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white hover:bg-white/[0.08] transition-all"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-full text-xs font-semibold bg-surface-3 text-zinc-200 hover:text-white hover:bg-white/15"
                     >
-                      <span className="text-[10px] font-mono font-bold px-1 py-0.2 rounded bg-white/10 text-purple-300">
-                        {c.code}
-                      </span>
                       <span>{c.name}</span>
                     </button>
                   ))}
@@ -252,24 +242,20 @@ export function SearchBar() {
             <div className="divide-y divide-white/[0.06] max-h-[75vh] overflow-y-auto">
               {/* Instant Matching Genres */}
               {matchingGenres.length > 0 && (
-                <div className="p-3 bg-purple-500/5">
-                  <div className="flex items-center gap-1.5 px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-purple-300">
-                    <Sparkles className="h-3.5 w-3.5 text-purple-400" />
+                <div className="p-3 ">
+                  <div className="flex items-center gap-1.5 px-2 pb-2 text-xs font-semibold text-zinc-300">
                     <span>{language === "fr" ? "Genres correspondants" : "Matching Genres"}</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {matchingGenres.map((g) => {
-                      const Icon = g.icon;
                       return (
                         <button
                           key={g.id}
                           type="button"
                           onClick={() => handleSelectGenre(g.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-purple-600/20 text-purple-300 border border-purple-500/30 hover:bg-purple-600 hover:text-white transition-all"
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-surface-3 text-white hover:bg-white/15"
                         >
-                          <Icon className="h-3.5 w-3.5" />
                           <span>{g.name}</span>
-                          <ArrowRight className="h-3 w-3 opacity-60" />
                         </button>
                       );
                     })}
@@ -279,9 +265,8 @@ export function SearchBar() {
 
               {/* Instant Matching Countries */}
               {matchingCountries.length > 0 && (
-                <div className="p-3 bg-white/[0.02]">
-                  <div className="flex items-center gap-1.5 px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-pink-300">
-                    <Globe className="h-3.5 w-3.5 text-pink-400" />
+                <div className="p-3 ">
+                  <div className="flex items-center gap-1.5 px-2 pb-2 text-xs font-semibold text-zinc-300">
                     <span>{language === "fr" ? "Pays correspondants" : "Matching Countries"}</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -290,13 +275,9 @@ export function SearchBar() {
                         key={c.code}
                         type="button"
                         onClick={() => handleSelectCountry(c.code)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-pink-600/20 text-pink-300 border border-pink-500/30 hover:bg-pink-600 hover:text-white transition-all"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-surface-3 text-white hover:bg-white/15"
                       >
-                        <span className="text-[10px] font-mono font-bold px-1 py-0.2 rounded bg-white/10 text-pink-300">
-                          {c.code}
-                        </span>
                         <span>{c.name}</span>
-                        <ArrowRight className="h-3 w-3 opacity-60" />
                       </button>
                     ))}
                   </div>
@@ -307,11 +288,10 @@ export function SearchBar() {
               {mixes.length > 0 && (
                 <div className="p-3">
                   <div className="flex items-center justify-between px-2 pb-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                      <Music2 className="h-3.5 w-3.5 text-purple-400" />
+                    <span className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
                       <span>{t("search.mixes")}</span>
                     </span>
-                    <span className="text-[11px] text-zinc-500">{mixes.length}</span>
+                    <span className="text-xs text-subtle">{mixes.length}</span>
                   </div>
 
                   <div className="space-y-1">
@@ -325,7 +305,7 @@ export function SearchBar() {
                           className="group flex items-center gap-3 p-2 rounded-xl hover:bg-white/[0.06] transition-colors relative"
                         >
                           {/* Thumbnail / Play button */}
-                          <div className="relative h-11 w-11 rounded-lg overflow-hidden flex-shrink-0 bg-zinc-800">
+                          <div className="relative h-11 w-11 rounded-lg overflow-hidden flex-shrink-0 bg-surface-3">
                             {mix.coverUrl ? (
                               <Image
                                 src={mix.coverUrl}
@@ -376,7 +356,7 @@ export function SearchBar() {
                                 className={`absolute inset-0 bg-black/60 flex items-center justify-center transition-opacity ${
                                   isCurrentlyPlaying
                                     ? "opacity-100 text-purple-400"
-                                    : "opacity-0 group-hover:opacity-100 text-white"
+                                    : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-white"
                                 }`}
                                 aria-label={tr("Jouer", "Play")}
                               >
@@ -398,22 +378,14 @@ export function SearchBar() {
                             <p className="text-sm font-medium text-white truncate group-hover:text-purple-300 transition-colors">
                               {mix.title}
                             </p>
-                            <div className="flex items-center gap-2 text-xs text-zinc-400 mt-0.5">
-                              {mix.artist && <span className="truncate">{mix.artist.stageName}</span>}
-                              {mix.genre && (
-                                <>
-                                  <span className="text-zinc-600">•</span>
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.08] text-zinc-300">
-                                    {genreLabel(mix.genre, language)}
-                                  </span>
-                                </>
-                              )}
-                            </div>
+                            <p className="mt-0.5 truncate text-xs text-muted">
+                              {[mix.artist?.stageName, mix.genre && genreLabel(mix.genre, language)].filter(Boolean).join(", ")}
+                            </p>
                           </Link>
 
                           {/* Duration */}
                           {mix.durationSec && (
-                            <span className="text-xs text-zinc-500 pr-1 flex-shrink-0">
+                            <span className="text-xs text-subtle pr-1 flex-shrink-0">
                               {formatDuration(mix.durationSec)}
                             </span>
                           )}
@@ -428,8 +400,7 @@ export function SearchBar() {
               {artists.length > 0 && (
                 <div className="p-3">
                   <div className="flex items-center justify-between px-2 pb-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                      <User className="h-3.5 w-3.5 text-pink-400" />
+                    <span className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
                       <span>{t("search.artists")}</span>
                     </span>
                   </div>
@@ -441,7 +412,7 @@ export function SearchBar() {
                         onClick={() => setIsOpen(false)}
                         className="group flex items-center gap-3 p-2 rounded-xl hover:bg-white/[0.06] transition-colors"
                       >
-                        <div className="relative h-10 w-10 rounded-full overflow-hidden flex-shrink-0 bg-zinc-800">
+                        <div className="relative h-10 w-10 rounded-full overflow-hidden flex-shrink-0 bg-surface-3">
                           {artist.avatarUrl ? (
                             <Image
                               src={artist.avatarUrl}
@@ -451,18 +422,17 @@ export function SearchBar() {
                               sizes="40px"
                             />
                           ) : (
-                            <div className="h-full w-full flex items-center justify-center bg-pink-900/40 text-xs font-bold text-pink-300">
+                            <div className="h-full w-full flex items-center justify-center bg-pink-900/40 text-xs font-semibold text-zinc-300">
                               {artist.stageName[0]}
                             </div>
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-white truncate group-hover:text-pink-300 transition-colors">
+                          <p className="text-sm font-medium text-white truncate group-hover:text-zinc-300 transition-colors">
                             {artist.stageName}
                           </p>
                           <p className="text-xs text-zinc-400 mt-0.5">
-                            {artist.country ? `${artist.country} • ` : ""}
-                            {tr("DJ / Artiste", "DJ / Artist")}
+                            {artist.country ? `DJ, ${countryName(artist.country, language)}` : "DJ"}
                           </p>
                         </div>
                         <ArrowRight className="h-4 w-4 text-zinc-600 group-hover:text-zinc-300 transition-colors pr-1" />
@@ -476,7 +446,7 @@ export function SearchBar() {
               <Link
                 href={`/explore?q=${encodeURIComponent(debouncedQuery)}`}
                 onClick={() => setIsOpen(false)}
-                className="flex items-center justify-between px-4 py-3 bg-white/[0.02] hover:bg-white/[0.06] text-xs font-semibold text-purple-400 hover:text-purple-300 transition-colors"
+                className="flex items-center justify-between px-4 py-3  hover:bg-white/[0.06] text-xs font-semibold text-purple-400 hover:text-purple-300 transition-colors"
               >
                 <span>
                   {t("search.viewAll")} (« {debouncedQuery} »)

@@ -1,25 +1,43 @@
 @import "tailwindcss";
 
 /* ── Design tokens ────────────────────────────
-   Utilisables en classes Tailwind : bg-bg, bg-surface, bg-surface-2,
-   border-line, text-muted, text-brand, font-display, animate-spin-slow…
-   Règle : le dégradé de marque (.bg-brand-gradient) est réservé aux
-   actions principales (CTA, lecture, logo). Le reste reste neutre. */
+   Direction : « le peigne et l'affiche de soirée ».
+   - Titres condensés et serrés, comme une affiche de club (Bricolage, axe wdth).
+   - La forme d'onde (les dents du peigne du logo) est l'élément signature.
+   - Dégradé violet→rose (.bg-brand-gradient) : actions principales et partie
+     écoutée. Or : première place et mises en avant. Tout le reste est neutre.
+   Contrastes : chaque gris de texte atteint 4,5:1 sur bg, surface et surface-2. */
 @theme {
   --color-bg: #09090E;
   --color-surface: #111218;
   --color-surface-2: #181A21;
   --color-surface-3: #21242D;
-  --color-line: rgb(255 255 255 / 0.07);
-  --color-line-strong: rgb(255 255 255 / 0.13);
-  --color-muted: #9097A3;
-  --color-subtle: #5F6573;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.15);
+  --color-muted: #A6ACB8;
+  --color-subtle: #8A909D;
   --color-brand: #A855F7;
   --color-brand-strong: #9333EA;
   --color-brand-2: #EC4899;
   --color-gold: #F5B83D;
 
+  /* Gris Tailwind relevés : lisibles aussi en petit sur fond sombre */
+  --color-zinc-400: #A6ACB8;
+  --color-zinc-500: #8F95A2;
+  --color-zinc-600: #8A909D;
+  --color-zinc-800: #21242D;
+
+  /* Rayons : plus nets, et décroissants du conteneur vers son contenu */
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
+
   --font-display: var(--font-bricolage), var(--font-geist), system-ui, sans-serif;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 
   --animate-spin-slow: spin 8s linear infinite;
 }
@@ -31,23 +49,12 @@
   --surface-secondary: #181A21;
   --border: rgba(255, 255, 255, 0.07);
   --text: #F5F5F7;
-  --muted: #9097A3;
-
-  --purple: #A855F7;
-  --pink: #EC4899;
-  --orange: #F97316;
-  --amber: #F59E0B;
+  --muted: #A6ACB8;
 
   /* BottomNav height (h-15 = 3.75rem = 60px) + iPhone safe area inset */
   --bottom-nav-h: calc(3.75rem + env(safe-area-inset-bottom, 0px));
   /* Hauteur du lecteur fixe, 0 tant que rien ne joue (voir html[data-player]) */
   --player-h: 0px;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
 }
 
 /* Lecteur affiché : mini-lecteur mobile (barre de progression 2px + 4rem) */
@@ -59,35 +66,85 @@ html[data-player="on"] { --player-h: calc(4rem + 2px); }
   html[data-player="on"] { --player-h: 5.5rem; }
 }
 
-html, body {
-  color-scheme: dark;
-  max-width: 100vw;
-  overflow-x: hidden;
+/* En couche "base" pour que les classes utilitaires puissent les remplacer */
+@layer base {
+  html, body {
+    color-scheme: dark;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--text);
+    font-family: var(--font-geist), system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-stretch: 84%;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  h1 { font-stretch: 76%; }
+
+  a, button { transition: color 180ms, background-color 180ms, border-color 180ms, opacity 180ms, transform 180ms; }
+  button:not(:disabled), [role="button"] { cursor: pointer; }
+  ::placeholder { color: var(--color-subtle); opacity: 1; }
+
+  select {
+    background-color: var(--color-surface-2);
+    color: var(--text);
+  }
 }
 
-body {
-  background: var(--background);
-  color: var(--text);
-  font-family: var(--font-geist), system-ui, -apple-system, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-
-/* Titres : police d'affichage, approche resserrée */
-h1, h2, h3 {
+/* Titres d'affiche : très condensés, très gras */
+@utility type-poster {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  font-stretch: 75%;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 0.92;
+  text-wrap: balance;
+}
+
+/* Largeur et marges communes à toutes les pages */
+@utility page {
+  width: 100%;
+  max-width: 88rem;
+  margin-inline: auto;
+  padding: 1.5rem 1rem 3rem;
+  @media (min-width: 1024px) { padding: 2.25rem 2.5rem 4rem; }
+}
+
+/* Zone tactile d'au moins 44 px autour d'une petite icône */
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 2.75rem;
+    height: 2.75rem;
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Actions révélées au survol : toujours visibles sans souris, et au clavier */
+@utility reveal-on-hover {
+  @media (hover: hover) and (pointer: fine) {
+    opacity: 0;
+    :is(.group:hover, .group:focus-within) & { opacity: 1; }
+  }
 }
 
 /* ── Native Form Controls & Dark Mode Dropdowns ─────── */
-select {
-  color-scheme: dark;
-  background-color: #111318;
-  color: #F5F5F5;
-}
-
 select option,
 select optgroup {
-  background-color: #161822 !important;
+  background-color: #181A21 !important;
   color: #F5F5F5 !important;
   font-size: 14px;
   padding: 8px 12px;
@@ -133,7 +190,7 @@ select:-webkit-autofill,
 select:-webkit-autofill:hover,
 select:-webkit-autofill:focus {
   -webkit-text-fill-color: #F5F5F5;
-  -webkit-box-shadow: 0 0 0px 1000px #14161F inset;
+  -webkit-box-shadow: 0 0 0px 1000px #181A21 inset;
   transition: background-color 5000s ease-in-out 0s;
 }
 
@@ -168,116 +225,73 @@ input[type="range"]::-webkit-slider-thumb {
 input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
 
 /* ── Focus visible ────────────────────────── */
-:focus-visible { outline: 2px solid #A855F7; outline-offset: 2px; }
+:focus-visible { outline: 2px solid #C084FC; outline-offset: 2px; }
+:is(input:not([type="range"], [type="checkbox"], [type="radio"]), textarea, select):focus-visible {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px rgb(168 85 247 / 0.35);
+}
 
 /* ── Safe area (mobile notch) ─────────────── */
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
-/* ── Animations ───────────────────────────── */
+/* ── Animations ───────────────────────────────
+   Uniquement transform et opacity. */
 @keyframes fadeInUp {
   from { opacity: 0; transform: translateY(12px); }
-  to   { opacity: 1; transform: translateY(0); }
 }
-.animate-fade-in-up { animation: fadeInUp 0.3s ease-out both; }
+.animate-fade-in-up { animation: fadeInUp 0.3s var(--ease-out) both; }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-.animate-fade-in { animation: fadeIn 0.2s ease-out both; }
-
-@keyframes shimmer {
-  0%   { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
+@keyframes fadeIn { from { opacity: 0; } }
+.animate-fade-in { animation: fadeIn 0.22s ease-out both; }
 
 @keyframes slideDown {
   from { opacity: 0; transform: translateY(-8px); }
-  to   { opacity: 1; transform: translateY(0); }
 }
-.animate-slide-down { animation: slideDown 0.2s ease-out both; }
+.animate-slide-down { animation: slideDown 0.2s var(--ease-out) both; }
 
-/* Animated pulse bars for equalizer */
-@keyframes barPulse {
-  0%, 100% { transform: scaleY(0.4); }
-  50%       { transform: scaleY(1); }
+@keyframes scaleIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
 }
-.bar-1 { animation: barPulse 0.8s ease-in-out infinite; animation-delay: 0s; }
-.bar-2 { animation: barPulse 0.8s ease-in-out infinite; animation-delay: 0.15s; }
-.bar-3 { animation: barPulse 0.8s ease-in-out infinite; animation-delay: 0.3s; }
+.animate-scale-in { animation: scaleIn 0.26s var(--ease-out) both; }
+
+@keyframes slideLeft { from { transform: translateX(100%); } }
+.animate-slide-left { animation: slideLeft 0.32s var(--ease-out) both; }
+
+/* Le lecteur monte du bas quand on lance le premier titre */
+@keyframes slideUp { from { transform: translateY(100%); } }
+.animate-slide-up { animation: slideUp 0.42s var(--ease-out) both; }
+
+/* Forme d'onde de l'accueil : les dents du peigne poussent depuis la ligne */
+@keyframes waveGrow { from { transform: scaleY(0.04); } }
+.wave-grow rect {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: waveGrow 0.8s var(--ease-out) both;
+  animation-delay: calc(var(--i) * 5ms);
+}
+
+/* Égaliseur du titre en cours ; figé en pause */
+@keyframes barPulse {
+  0%, 100% { transform: scaleY(0.35); }
+  50%      { transform: scaleY(1); }
+}
+.bar-1, .bar-2, .bar-3 { transform-origin: bottom; animation: barPulse 0.8s ease-in-out infinite; }
+.bar-2 { animation-delay: 0.15s; }
+.bar-3 { animation-delay: 0.3s; }
+.bars-paused > * { animation-play-state: paused; }
 
 /* ── Brand gradient ───────────────────────── */
-.bg-brand-gradient {
+@utility bg-brand-gradient {
   background-image: linear-gradient(120deg, #9333EA 0%, #DB2777 100%);
 }
-.bg-brand-gradient:hover {
-  background-image: linear-gradient(120deg, #A855F7 0%, #EC4899 100%);
-}
-
-/* ── Gradient text ────────────────────────── */
-.gradient-text {
-  background: linear-gradient(135deg, #A855F7, #EC4899);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* ── Card hover lift ──────────────────────── */
-.card-hover {
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-.card-hover:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-}
-
-/* ── Card glow on hover ──────────────────── */
-.card-glow {
-  position: relative;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-.card-glow::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  opacity: 0;
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(236, 72, 153, 0.15));
-  z-index: -1;
-  transition: opacity 0.25s ease;
-  filter: blur(12px);
-}
-.card-glow:hover::after {
-  opacity: 1;
-}
-.card-glow:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 40px rgba(0,0,0,0.5);
-}
-
-/* ── Glass surface ────────────────────────── */
-.glass {
-  background: rgba(17,19,24,0.8);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255,255,255,0.06);
-}
+/* Au survol, un voile clair : le texte blanc garde son contraste */
+:is(a, button).bg-brand-gradient:hover:not(:disabled) { filter: brightness(1.12); }
 
 /* ── Selection ────────────────────────────── */
 ::selection {
   background: rgba(168, 85, 247, 0.3);
   color: white;
-}
-
-/* ── Smooth link transitions ─────────────── */
-a {
-  transition: color 0.2s ease;
-}
-
-/* ── Image load fade-in ──────────────────── */
-img {
-  opacity: 1;
-  transition: opacity 0.3s ease;
 }
 
 /* ── Écran de chargement (components/brand/splash-screen.tsx) ── */
@@ -290,8 +304,8 @@ img {
   50%      { opacity: 0.45; transform: scale(1.1); }
 }
 @keyframes splashBar {
-  0%, 100% { height: 25%; }
-  50%      { height: 100%; }
+  0%, 100% { transform: scaleY(0.25); }
+  50%      { transform: scaleY(1); }
 }
 /* Si le JavaScript ne s'exécute pas, l'écran s'efface quand même tout seul */
 @keyframes splashFailsafe {
@@ -300,9 +314,17 @@ img {
 .splash-screen { animation: splashFailsafe 0.4s ease-out 6s forwards; }
 .splash-symbol { animation: splashBreathe 1.6s ease-in-out infinite; }
 .splash-glow   { animation: splashGlow 1.6s ease-in-out infinite; }
-.splash-bar    { height: 25%; animation: splashBar 0.9s ease-in-out infinite; }
+.splash-bar    { height: 100%; transform-origin: bottom; animation: splashBar 0.9s ease-in-out infinite; }
 
+/* ── Mouvement réduit : plus de déplacement ni de boucle ── */
 @media (prefers-reduced-motion: reduce) {
-  .splash-symbol, .splash-glow, .splash-bar { animation: none; }
-  .splash-bar { height: 60%; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Le filet de sécurité de l'écran de chargement doit garder son délai */
+  .splash-screen { animation: splashFailsafe 0.01s linear 6s forwards !important; }
 }

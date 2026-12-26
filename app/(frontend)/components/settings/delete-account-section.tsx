@@ -1,10 +1,12 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { PasswordInput } from "@/app/(frontend)/components/auth/password-input";
+import { Button } from "@/app/(frontend)/components/ui/button";
+import { Panel } from "@/app/(frontend)/components/ui/panel";
 import { authApi } from "@/app/(frontend)/lib/api/auth";
 import { ApiError } from "@/app/(frontend)/lib/api/client";
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
@@ -18,7 +20,6 @@ export function DeleteAccountSection() {
   const { tr } = useI18n();
   const { user, isAdmin, isArtist, logout, refresh } = useAuth();
   const router = useRouter();
-  const ids = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [password, setPassword] = useState("");
 
@@ -48,24 +49,12 @@ export function DeleteAccountSection() {
   if (!user || isAdmin) return null;
 
   return (
-    <section aria-labelledby={`${ids}-title`} className="rounded-3xl bg-[#111318] border border-red-500/20 p-6 space-y-4">
-      <div className="flex items-center gap-3">
-        <div className="h-10 w-10 shrink-0 rounded-xl bg-red-500/10 flex items-center justify-center text-red-400">
-          <Trash2 className="h-5 w-5" />
-        </div>
-        <div>
-          <h2 id={`${ids}-title`} className="text-base font-bold text-white">{tr("Supprimer mon compte", "Delete my account")}</h2>
-          <p className="text-xs text-zinc-400">{tr("Cette action est définitive.", "This cannot be undone.")}</p>
-        </div>
-      </div>
-
+    <Panel title={tr("Supprimer mon compte", "Delete my account")} description={tr("Cette action est définitive.", "This cannot be undone.")}>
       {!isOpen ? (
-        <button type="button" onClick={() => setIsOpen(true)} className="rounded-full border border-red-500/40 px-5 h-10 text-sm font-semibold text-red-300 hover:bg-red-500/10">
-          {tr("Supprimer mon compte", "Delete my account")}
-        </button>
+        <Button variant="danger" onClick={() => setIsOpen(true)}>{tr("Supprimer mon compte", "Delete my account")}</Button>
       ) : (
         <form
-          className="space-y-4"
+          className="max-w-xl space-y-5 animate-fade-in"
           onSubmit={(e) => {
             e.preventDefault();
             mutation.mutate();
@@ -94,35 +83,22 @@ export function DeleteAccountSection() {
               )}
             </li>
           </ul>
-          <div className="space-y-2">
-            <label htmlFor={`${ids}-password`} className="text-sm font-semibold text-white">
-              {tr("Saisissez votre mot de passe pour confirmer", "Enter your password to confirm")}
-            </label>
-            <input
-              id={`${ids}-password`}
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full max-w-sm block rounded-xl bg-surface-2 border border-line px-3 h-11 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/40"
-            />
+          <div className="max-w-sm">
+          <PasswordInput
+            label={tr("Saisissez votre mot de passe pour confirmer", "Enter your password to confirm")}
+            autoComplete="current-password"
+            autoFocus
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
           </div>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="submit"
-              disabled={!password || mutation.isPending}
-              className="rounded-full bg-red-600 px-5 h-10 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50"
-            >
-              {mutation.isPending ? tr("Suppression…", "Deleting…") : tr("Supprimer définitivement", "Delete permanently")}
-            </button>
-            <button type="button" onClick={close} disabled={mutation.isPending} className="rounded-full px-5 h-10 text-sm font-semibold text-zinc-300 hover:text-white">
-              {tr("Annuler", "Cancel")}
-            </button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="danger" disabled={!password} isLoading={mutation.isPending}>{tr("Supprimer définitivement", "Delete permanently")}</Button>
+            <Button type="button" variant="ghost" onClick={close} disabled={mutation.isPending}>{tr("Annuler", "Cancel")}</Button>
           </div>
         </form>
       )}
-    </section>
+    </Panel>
   );
 }

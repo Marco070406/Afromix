@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { AudioLines, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { toast } from "sonner";
+import { PlayingBars } from "@/app/(frontend)/components/ui/playing-bars";
 import { usePlayer, type PlayerTrack } from "@/app/(frontend)/providers/player-provider";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { cn } from "@/app/(frontend)/lib/utils";
@@ -60,7 +61,7 @@ export function MixTracklist({ mix, followCurrent = false, className }: MixTrack
   };
 
   if (mix.tracklist.length === 0) {
-    return <p className="text-sm text-zinc-500 py-4">{tr("Pas de tracklist disponible pour ce mix.", "No tracklist available for this mix.")}</p>;
+    return <p className="py-4 text-muted">{tr("Pas de tracklist disponible pour ce mix.", "No tracklist available for this mix.")}</p>;
   }
 
   return (
@@ -70,9 +71,9 @@ export function MixTracklist({ mix, followCurrent = false, className }: MixTrack
         const start = entry.startSec;
         const content = (
           <>
-            <span className="w-6 flex-shrink-0 flex justify-end text-xs text-zinc-600">
+            <span className="flex w-7 flex-shrink-0 justify-center text-sm text-muted tabular-nums">
               {active ? (
-                <AudioLines className={cn("h-4 w-4 text-purple-400", isPlaying && "animate-pulse")} aria-hidden />
+                <PlayingBars paused={!isPlaying} className="text-purple-300" />
               ) : (
                 <>
                   <span className={cn(start != null && "group-hover:hidden")}>{i + 1}</span>
@@ -81,11 +82,11 @@ export function MixTracklist({ mix, followCurrent = false, className }: MixTrack
               )}
             </span>
             <span className="flex-1 min-w-0">
-              <span className={cn("block text-sm truncate", active ? "text-purple-300 font-semibold" : "text-white")}>{entry.title}</span>
-              <span className="block text-xs text-zinc-500 truncate">{entry.artist.stageName}</span>
+              <span className={cn("block truncate text-base font-medium", active ? "text-purple-300 font-semibold" : "text-white")}>{entry.title}</span>
+              <span className="block truncate text-sm text-muted">{entry.artist.stageName}</span>
             </span>
             {start != null && (
-              <span className={cn("text-xs tabular-nums flex-shrink-0 transition-colors", active ? "text-purple-300" : "text-zinc-500 group-hover:text-purple-400")}>
+              <span className={cn("flex-shrink-0 text-sm tabular-nums", active ? "text-purple-300" : "text-muted group-hover:text-white")}>
                 {timestamp(start)}
               </span>
             )}
@@ -102,14 +103,14 @@ export function MixTracklist({ mix, followCurrent = false, className }: MixTrack
                 aria-current={active ? "true" : undefined}
                 aria-label={tr(`Écouter à partir de ${timestamp(start)} : ${entry.title}`, `Play from ${timestamp(start)}: ${entry.title}`)}
                 className={cn(
-                  "group w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-colors",
+                  "group w-full flex items-center gap-3 min-h-14 px-2 py-2 rounded-xl text-left transition-colors",
                   active ? "bg-purple-500/15" : "hover:bg-white/[0.05]"
                 )}
               >
                 {content}
               </button>
             ) : (
-              <div className="flex items-center gap-3 px-3 py-2 rounded-xl">{content}</div>
+              <div className="flex items-center gap-3 min-h-14 px-2 py-2 rounded-xl">{content}</div>
             )}
           </li>
         );

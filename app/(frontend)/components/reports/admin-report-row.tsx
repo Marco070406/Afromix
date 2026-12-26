@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle, ExternalLink, XCircle } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, type AdminReport } from "@/app/(frontend)/lib/api/admin";
 import { socialApi } from "@/app/(frontend)/lib/api/social";
@@ -32,6 +33,7 @@ async function sanction(report: AdminReport): Promise<void> {
 export function AdminReportRow({ report }: { report: AdminReport }) {
   const { tr, language } = useI18n();
   const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
   const { target } = report;
   const isUser = report.targetType === "USER";
   const type = TYPE_LABELS[report.targetType];
@@ -53,64 +55,59 @@ export function AdminReportRow({ report }: { report: AdminReport }) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin-reports"] }),
   });
 
-  const confirmSanction = () => {
-    const question = isUser
-      ? tr(`Suspendre le compte « ${target?.label} » ?`, `Suspend the account "${target?.label}"?`)
-      : tr(`Retirer « ${target?.label} » du site ?`, `Remove "${target?.label}" from the site?`);
-    if (confirm(question)) mutation.mutate("sanction");
-  };
+  const question = isUser
+    ? tr(`Suspendre le compte « ${target?.label} » ?`, `Suspend the account "${target?.label}"?`)
+    : tr(`Retirer « ${target?.label} » du site ?`, `Remove "${target?.label}" from the site?`);
 
   return (
-    <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.05]">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="text-xs px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/20">
-              {type ? tr(type.fr, type.en) : report.targetType}
-            </span>
-            <span className="text-xs text-zinc-400">{reason ? tr(reason.fr, reason.en) : report.reason}</span>
-            <span className="text-xs text-zinc-600">{timeAgo(report.createdAt, language)}</span>
-          </div>
-          <p className="text-sm font-semibold text-white break-words">
+    <li className="border-t border-line py-5">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-lg font-bold text-white">
             {!target ? (
-              <span className="text-zinc-500">{tr("Contenu supprimé depuis", "Content since deleted")}</span>
+              <span className="text-muted">{tr("Contenu supprimé depuis", "Content since deleted")}</span>
             ) : target.href ? (
-              <Link href={target.href} target="_blank" className="inline-flex items-center gap-1.5 hover:text-purple-300">
+              <Link href={target.href} target="_blank" className="underline decoration-line-strong underline-offset-4 hover:decoration-brand">
                 {target.label}
-                <ExternalLink className="h-3.5 w-3.5 flex-shrink-0" />
+                <span className="sr-only"> {tr("(nouvel onglet)", "(new tab)")}</span>
+                <ExternalLink aria-hidden className="ml-1.5 inline h-4 w-4 text-muted" />
               </Link>
             ) : (
               target.label
             )}
             {target?.removed && (
-              <span className="ml-2 text-xs font-normal text-zinc-500">
+              <span className="ml-2 text-sm font-normal text-muted">
                 {isUser ? tr("(déjà suspendu)", "(already suspended)") : tr("(déjà retiré)", "(already removed)")}
               </span>
             )}
           </p>
-          <p className="text-sm text-zinc-300 break-words">
-            {tr("Par", "By")} <span className="text-white">{report.reporter.profile?.displayName ?? report.reporter.email}</span>
-            {report.details && <span className="text-zinc-500"> — {report.details}</span>}
+          <p className="mt-1 text-sm text-zinc-200">
+            {type ? tr(type.fr, type.en) : report.targetType} : {reason ? tr(reason.fr, reason.en) : report.reason}
           </p>
-          {report.moderatorNote && <p className="text-xs text-zinc-500 mt-1">Note : {report.moderatorNote}</p>}
+          {report.details && <p className="mt-2 max-w-[70ch] break-words text-sm text-muted">{report.details}</p>}
+          <p className="mt-2 text-sm text-muted">
+            {tr("Signalé par", "Reported by")} {report.reporter.profile?.displayName ?? report.reporter.email}, {timeAgo(report.createdAt, language)}
+          </p>
+          {report.moderatorNote && <p className="mt-1 text-sm text-muted">{tr("Décision :", "Decision:")} {report.moderatorNote}</p>}
         </div>
-        {report.status === "PENDING" && (
-          <div className="flex gap-2 flex-shrink-0">
+        {report.status === "PENDING" && !confirming && (
+          <div className="flex flex-shrink-0 gap-2">
             {canSanction ? (
-              <Button size="sm" variant="danger" disabled={mutation.isPending} onClick={confirmSanction}>
-                <XCircle className="h-3.5 w-3.5" /> {sanctionLabel}
-              </Button>
+              <Button size="sm" variant="danger" disabled={mutation.isPending} onClick={() => setConfirming(true)}>{sanctionLabel}</Button>
             ) : (
-              <Button size="sm" variant="secondary" disabled={mutation.isPending} onClick={() => mutation.mutate("close")}>
-                {tr("Classer", "Close")}
-              </Button>
+              <Button size="sm" variant="secondary" disabled={mutation.isPending} onClick={() => mutation.mutate("close")}>{tr("Classer", "Close")}</Button>
             )}
-            <Button size="sm" variant="secondary" disabled={mutation.isPending} onClick={() => mutation.mutate("dismiss")}>
-              <CheckCircle className="h-3.5 w-3.5" /> {tr("Ignorer", "Dismiss")}
-            </Button>
+            <Button size="sm" variant="secondary" disabled={mutation.isPending} onClick={() => mutation.mutate("dismiss")}>{tr("Ignorer", "Dismiss")}</Button>
           </div>
         )}
       </div>
-    </div>
+      {confirming && (
+        <div role="group" aria-label={question} className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-surface p-4 animate-fade-in">
+          <p className="min-w-0 flex-1 basis-60 break-words text-sm font-semibold text-white">{question}</p>
+          <Button size="sm" variant="ghost" autoFocus disabled={mutation.isPending} onClick={() => setConfirming(false)}>{tr("Annuler", "Cancel")}</Button>
+          <Button size="sm" variant="danger" isLoading={mutation.isPending} onClick={() => mutation.mutate("sanction", { onSettled: () => setConfirming(false) })}>{sanctionLabel}</Button>
+        </div>
+      )}
+    </li>
   );
 }

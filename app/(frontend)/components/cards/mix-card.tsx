@@ -11,32 +11,21 @@ import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { useLikedMixIds } from "@/app/(frontend)/hooks/use-liked-mix-ids";
 import { useAddToPlaylist } from "@/app/(frontend)/providers/playlist-modal-provider";
-import { formatDuration, formatCount, genreLabel, cn } from "@/app/(frontend)/lib/utils";
-import type { PlayerTrack } from "@/app/(frontend)/providers/player-provider";
+import { PlayingBars } from "@/app/(frontend)/components/ui/playing-bars";
+import { formatDuration, genreLabel, cn, playsLabel } from "@/app/(frontend)/lib/utils";
+import { mixToPlayerTrack, playable } from "@/app/(frontend)/lib/player-track";
 
 interface MixCardProps {
   mix: MixSummary;
   queue?: MixSummary[];
+  /** Rang dans un classement, affiché en grand sous la pochette */
+  rank?: number;
   showArtist?: boolean;
   /** @deprecated - kept for API compat but the global hook is the source of truth */
   isLiked?: boolean;
 }
 
-function mixToPlayerTrack(mix: MixSummary): PlayerTrack | null {
-  if (!mix.audioUrl || !mix.artist) return null;
-  return {
-    id: mix.id,
-    slug: mix.slug,
-    title: mix.title,
-    audioUrl: mix.audioUrl,
-    coverUrl: mix.coverUrl,
-    durationSec: mix.durationSec,
-    artist: mix.artist,
-    type: "mix",
-  };
-}
-
-export function MixCard({ mix, queue, showArtist = true }: MixCardProps) {
+export function MixCard({ mix, queue, rank, showArtist = true }: MixCardProps) {
   const { user } = useAuth();
   const { play, track: currentTrack, isPlaying, togglePlay } = usePlayer();
   const { t, tr, language } = useI18n();
@@ -56,128 +45,103 @@ export function MixCard({ mix, queue, showArtist = true }: MixCardProps) {
     if (isCurrentTrack) {
       togglePlay();
     } else {
-      const playerQueue = (queue ?? [mix])
-        .map(mixToPlayerTrack)
-        .filter(Boolean) as PlayerTrack[];
+      const playerQueue = playable((queue ?? [mix]).map(mixToPlayerTrack));
       play(playerTrack, playerQueue);
     }
   };
 
-  const handleLike = (e: React.MouseEvent) => {
-    e.preventDefault();
+  const handleLike = () => {
     if (!user) { toast.error(t("player.loginToLike")); return; }
     if (!isPending) toggleLike(mix.id);
   };
 
-  return (
-    <div className="group relative flex flex-col gap-2.5">
-      {/* Cover */}
-      <Link href={`/mixes/${mix.slug}`} className="block">
-        <div className={cn(
-          "relative aspect-square w-full rounded-xl overflow-hidden bg-surface-2 ring-1 transition-shadow duration-300",
-          isCurrentTrack ? "ring-brand/60 shadow-lg shadow-brand/15" : "ring-line group-hover:shadow-xl group-hover:shadow-black/40"
-        )}>
-          {mix.coverUrl && !coverErr ? (
-            <Image
-              src={mix.coverUrl}
-              alt={mix.title}
-              fill
-              className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-              onError={() => setCoverErr(true)}
-            />
-          ) : (
-            <div className="h-full w-full flex items-center justify-center bg-surface-3">
-              <Music className="h-10 w-10 text-subtle" />
-            </div>
-          )}
-          {/* Dégradé bas pour faire ressortir le bouton */}
-          <div className={cn(
-            "absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent transition-opacity duration-200",
-            isCurrentTrack ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-          )} />
-          {/* Genre badge */}
-          <div className="absolute top-2 left-2">
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-black/55 backdrop-blur text-zinc-200">
-              {genreLabel(mix.genre, language)}
-            </span>
-          </div>
-          {/* Bouton lecture : glisse depuis le bas au survol */}
-          <button
-            onClick={(e) => { e.preventDefault(); handlePlay(); }}
-            className={cn(
-              "absolute bottom-2.5 right-2.5 h-11 w-11 rounded-full bg-brand-gradient flex items-center justify-center text-white shadow-lg shadow-black/40 transition-all duration-200 hover:scale-105",
-              isCurrentTrack ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 focus:opacity-100 focus:translate-y-0"
-            )}
-            aria-label={isCurrentTrack && isPlaying ? "Pause" : tr("Lire", "Play")}
-          >
-            {isCurrentTrack && isPlaying ? (
-              <span className="flex gap-0.5 items-end h-4">
-                <span className="bar-1 w-1 h-4 bg-white rounded-sm origin-bottom" />
-                <span className="bar-2 w-1 h-4 bg-white rounded-sm origin-bottom" />
-                <span className="bar-3 w-1 h-4 bg-white rounded-sm origin-bottom" />
-              </span>
-            ) : (
-              <Play className="h-5 w-5 ml-0.5 fill-current" />
-            )}
-          </button>
-        </div>
-      </Link>
+  const playing = isCurrentTrack && isPlaying;
 
-      {/* Info */}
-      <div className="flex flex-col gap-1 min-w-0">
-        <div className="flex items-start justify-between gap-2">
-          <Link href={`/mixes/${mix.slug}`} className="text-sm font-semibold text-white truncate hover:underline underline-offset-2 leading-snug flex-1 min-w-0">
+  return (
+    <article className="group relative flex min-w-0 flex-col gap-3">
+      <div className="relative">
+        <Link href={`/mixes/${mix.slug}`} tabIndex={-1} aria-hidden className="block">
+          <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-surface-2">
+            {mix.coverUrl && !coverErr ? (
+              <Image
+                src={mix.coverUrl}
+                alt=""
+                fill
+                className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                onError={() => setCoverErr(true)}
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-surface-3">
+                <Music className="h-10 w-10 text-subtle" />
+              </div>
+            )}
+          </div>
+        </Link>
+        {/* Bouton frère du lien (jamais imbriqué) : toujours visible au doigt, révélé à la souris */}
+        <button
+          type="button"
+          onClick={handlePlay}
+          className={cn(
+            "absolute bottom-2.5 right-2.5 flex h-11 w-11 items-center justify-center rounded-full bg-brand-gradient text-white shadow-lg shadow-black/50 hover:scale-[1.06] active:scale-[0.94]",
+            !isCurrentTrack && "reveal-on-hover"
+          )}
+          aria-label={playing ? tr(`Mettre en pause ${mix.title}`, `Pause ${mix.title}`) : tr(`Écouter ${mix.title}`, `Play ${mix.title}`)}
+        >
+          {playing ? <PlayingBars /> : <Play className="ml-0.5 h-5 w-5 fill-current" />}
+        </button>
+      </div>
+
+      <div className="flex min-w-0 gap-3">
+        {rank !== undefined && (
+          <span aria-label={tr(`Rang ${rank}`, `Rank ${rank}`)} className="type-poster flex-shrink-0 text-5xl text-white/90 tabular-nums">
+            {rank}
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <Link
+            href={`/mixes/${mix.slug}`}
+            className={cn("line-clamp-2 min-h-6 text-sm font-semibold leading-6 hover:underline underline-offset-2", isCurrentTrack ? "text-purple-300" : "text-white")}
+          >
             {mix.title}
           </Link>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <button
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openAddToPlaylist({
-                  id: mix.id,
-                  type: "mix",
-                  title: mix.title,
-                  coverUrl: mix.coverUrl,
-                  artistName: mix.artist?.stageName,
-                });
-              }}
-              className="text-subtle hover:text-white transition-colors p-0.5 opacity-0 group-hover:opacity-100 focus:opacity-100"
-              aria-label={tr("Ajouter à une playlist", "Add to a playlist")}
-              title={tr("Ajouter à une playlist", "Add to a playlist")}
-            >
-              <ListPlus className="h-4 w-4" />
-            </button>
-            <button
-              onClick={handleLike}
-              className={cn(
-                "flex-shrink-0 transition-colors p-0.5",
-                liked ? "text-brand-2" : "text-subtle hover:text-white"
-              )}
-              aria-label={tr("J'aime", "Like")}
-            >
-              <Heart className={cn("h-4 w-4", liked && "fill-current")} />
-            </button>
-          </div>
+          {showArtist && mix.artist && (
+            <Link href={`/artists/${mix.artist.slug}`} className="block truncate text-sm leading-6 text-muted hover:text-white">
+              {mix.artist.stageName}
+            </Link>
+          )}
+          <p className="text-xs text-subtle tabular-nums">
+            {genreLabel(mix.genre, language)}
+            {mix.durationSec ? `, ${formatDuration(mix.durationSec)}` : ""}
+          </p>
+          <p className="truncate text-xs text-subtle tabular-nums">
+            {playsLabel(mix.playCount, language)}
+          </p>
         </div>
 
-        {showArtist && mix.artist && (
-          <Link href={`/artists/${mix.artist.slug}`} className="text-xs text-muted hover:text-white truncate transition-colors">
-            {mix.artist.stageName}
-          </Link>
-        )}
-
-        <div className="flex items-center gap-1.5 text-[11px] text-subtle tabular-nums">
-          <span>{formatCount(mix.playCount)} {tr("écoutes", "plays")}</span>
-          {mix.durationSec && (
-            <>
-              <span>·</span>
-              <span>{formatDuration(mix.durationSec)}</span>
-            </>
-          )}
+        <div className="-mr-1.5 flex flex-shrink-0 flex-col">
+          <button
+            type="button"
+            onClick={handleLike}
+            className={cn("flex h-8 w-8 items-center justify-center rounded-full active:scale-90", liked ? "text-brand-2" : "text-subtle hover:text-white")}
+            aria-pressed={liked}
+            aria-label={tr(`J'aime ${mix.title}`, `Like ${mix.title}`)}
+          >
+            <Heart className={cn("h-4 w-4", liked && "fill-current")} />
+          </button>
+          <button
+            type="button"
+            onClick={() => openAddToPlaylist({
+              id: mix.id, type: "mix", title: mix.title, coverUrl: mix.coverUrl, artistName: mix.artist?.stageName,
+            })}
+            className="reveal-on-hover flex h-8 w-8 items-center justify-center rounded-full text-subtle hover:text-white"
+            aria-label={tr(`Ajouter ${mix.title} à une playlist`, `Add ${mix.title} to a playlist`)}
+            title={tr("Ajouter à une playlist", "Add to a playlist")}
+          >
+            <ListPlus className="h-4 w-4" />
+          </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

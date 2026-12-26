@@ -10,7 +10,8 @@ import { SplashScreen } from "./components/brand/splash-screen";
 import { PwaInit } from "./components/pwa/install-app-button";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
-const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
+// Axe « wdth » : titres condensés d'affiche ; « opsz » : dessin adapté à la taille
+const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], axes: ["wdth", "opsz"] });
 
 export const metadata: Metadata = {
   // Base des adresses d'images et d'aperçus de partage
@@ -48,6 +49,12 @@ export default function FrontendLayout({ children }: { children: React.ReactNode
   return (
     <html lang="fr" className={`${geist.variable} ${bricolage.variable} h-full`} suppressHydrationWarning>
       <body className="h-full bg-bg text-white antialiased overflow-x-hidden" suppressHydrationWarning>
+        <a
+          href="#contenu"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[110] focus:rounded-xl focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-black"
+        >
+          Aller au contenu / Skip to content
+        </a>
         <SplashScreen />
         <PwaInit />
         <Providers>
@@ -58,7 +65,7 @@ export default function FrontendLayout({ children }: { children: React.ReactNode
             {/* Main content + player stacked vertically */}
             <div className="flex flex-col flex-1 min-w-0 min-h-0 h-full">
               <Header />
-              <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden min-w-0 pb-[calc(var(--bottom-nav-h)+var(--player-h)+1rem)]">
+              <main id="contenu" tabIndex={-1} className="outline-none flex-1 min-h-0 overflow-y-auto overflow-x-hidden min-w-0 pb-[calc(var(--bottom-nav-h)+var(--player-h)+1rem)]">
                 {children}
               </main>
 

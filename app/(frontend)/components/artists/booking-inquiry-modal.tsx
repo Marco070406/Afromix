@@ -1,25 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { createPortal } from "react-dom";
-import Image from "next/image";
-import {
-  X,
-  Calendar,
-  MapPin,
-  Mail,
-  Phone,
-  DollarSign,
-  Sparkles,
-  Send,
-  CheckCircle2,
-  Loader2,
-} from "lucide-react";
 import { artistsApi, type BookingInquiryData } from "@/app/(frontend)/lib/api/artists";
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { toast } from "sonner";
-import { useIsClient } from "@/app/(frontend)/hooks/use-is-client";
+import { Avatar } from "@/app/(frontend)/components/ui/avatar";
+import { Button } from "@/app/(frontend)/components/ui/button";
+import { Chip } from "@/app/(frontend)/components/ui/chip";
+import { Input } from "@/app/(frontend)/components/ui/input";
+import { Modal } from "@/app/(frontend)/components/ui/modal";
+import { Textarea } from "@/app/(frontend)/components/ui/textarea";
 
 interface BookingInquiryModalProps {
   isOpen: boolean;
@@ -47,7 +38,6 @@ export function BookingInquiryModal({
 }: BookingInquiryModalProps) {
   const { user } = useAuth();
   const { language, tr } = useI18n();
-  const mounted = useIsClient();
   const [senderName, setSenderName] = useState(user?.profile?.displayName || "");
   const [senderEmail, setSenderEmail] = useState(user?.email || "");
   const [senderPhone, setSenderPhone] = useState("");
@@ -118,250 +108,69 @@ export function BookingInquiryModal({
     onClose();
   };
 
-  if (!isOpen || !mounted) return null;
+  if (isSuccess) {
+    return (
+      <Modal title={tr("Demande envoyée", "Request sent")} onClose={handleClose} size="sm">
+        <p className="text-base leading-relaxed text-zinc-200">
+          {tr(`${artistStageName} a reçu votre demande et vous répondra à l'adresse `, `${artistStageName} has your request and will reply to `)}
+          <span className="break-all font-semibold text-white">{senderEmail}</span>.
+        </p>
+        <Button className="mt-6" variant="secondary" onClick={handleClose}>{tr("Fermer", "Close")}</Button>
+      </Modal>
+    );
+  }
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md animate-fade-in"
-      onClick={handleClose}
+  return (
+    <Modal
+      title={
+        <span className="flex items-center gap-3">
+          <Avatar src={artistAvatarUrl} name={artistStageName} size={48} className="h-12 w-12 text-lg" />
+          {tr(`Réserver ${artistStageName}`, `Book ${artistStageName}`)}
+        </span>
+      }
+      description={tr("Le DJ reçoit votre demande par e-mail et par notification.", "The DJ gets your request by email and notification.")}
+      onClose={handleClose}
     >
-      <div
-        className="relative w-full max-w-xl max-h-[85vh] overflow-y-auto rounded-3xl bg-[#0f1117] border border-white/10 shadow-2xl text-white flex flex-col no-scrollbar"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="relative p-6 sm:p-8 bg-gradient-to-r from-purple-950/60 via-[#111318] to-pink-950/40 border-b border-white/[0.08]">
-          <button
-            onClick={handleClose}
-            className="absolute top-5 right-5 h-9 w-9 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white transition-colors"
-          >
-            <X className="h-5 w-5" />
-          </button>
-
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 text-xs font-semibold mb-3">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>AfroMix Direct Booking</span>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium text-zinc-200">{tr("Type de prestation", "Type of gig")}</legend>
+          <div className="flex flex-wrap gap-2">
+            {EVENT_TYPES.map((type) => (
+              <Chip key={type.id} selected={eventType === type.id} onClick={() => setEventType(type.id)}>
+                {tr(type.labelFr, type.labelEn)}
+              </Chip>
+            ))}
           </div>
-
-          <div className="flex items-center gap-4 pr-10">
-            <span className="relative h-14 w-14 rounded-full overflow-hidden flex-shrink-0 border-2 border-white/10 bg-brand-gradient flex items-center justify-center text-xl font-black text-white">
-              {artistAvatarUrl ? (
-                <Image src={artistAvatarUrl} alt={artistStageName} fill sizes="56px" className="object-cover" />
-              ) : (
-                artistStageName[0]?.toUpperCase()
-              )}
-            </span>
-            <h2 className="text-2xl font-black text-white tracking-tight">
-              {language === "fr" ? `Contacter / Réserver ${artistStageName}` : `Contact / Book ${artistStageName}`}
-            </h2>
-          </div>
-          <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            {language === "fr"
-              ? tr("Envoyez une proposition directe. Le DJ recevra un email et une notification instantanée.", "Send a direct offer. The DJ will get an email and an instant notification.")
-              : "Send a direct inquiry. The DJ will receive an email and an instant notification."}
-          </p>
+        </fieldset>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Input type="date" label={tr("Date de l'événement", "Event date")} value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+          <Input label={tr("Ville ou lieu", "City or venue")} value={eventCity} onChange={(e) => setEventCity(e.target.value)} placeholder={tr("ex. Abidjan", "e.g. Abidjan")} />
         </div>
+        <Input
+          label={tr("Budget (facultatif)", "Budget (optional)")}
+          value={budget}
+          onChange={(e) => setBudget(e.target.value)}
+          placeholder={tr("ex. 300 000 FCFA, ou à négocier", "e.g. 500 USD, or negotiable")}
+        />
+        <Textarea
+          label={tr("Votre message", "Your message")}
+          required
+          rows={4}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder={tr("Durée du set, matériel sur place, ambiance souhaitée", "Set length, equipment on site, the vibe you want")}
+        />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Input label={tr("Votre nom ou structure", "Your name or organisation")} required autoComplete="name" value={senderName} onChange={(e) => setSenderName(e.target.value)} />
+          <Input type="tel" label={tr("WhatsApp ou téléphone (conseillé)", "WhatsApp or phone (recommended)")} autoComplete="tel" value={senderPhone} onChange={(e) => setSenderPhone(e.target.value)} placeholder="+225 07 12 34 56 78" />
+        </div>
+        <Input type="email" label={tr("Votre adresse e-mail", "Your email address")} required autoComplete="email" value={senderEmail} onChange={(e) => setSenderEmail(e.target.value)} placeholder="contact@example.com" />
 
-        {isSuccess ? (
-          <div className="p-8 sm:p-12 text-center space-y-4">
-            <div className="h-16 w-16 mx-auto rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-              <CheckCircle2 className="h-8 w-8" />
-            </div>
-            <h3 className="text-xl font-bold text-white">
-              {language === "fr" ? "Message transmis avec succès !" : "Message sent successfully!"}
-            </h3>
-            <p className="text-sm text-zinc-400 max-w-md mx-auto">
-              {language === "fr"
-                ? `Votre demande a été envoyée à l'équipe de ${artistStageName}. Vous recevrez une réponse directement sur votre adresse email (${senderEmail}).`
-                : `Your inquiry has been delivered to ${artistStageName}'s management. You will receive a reply directly at ${senderEmail}.`}
-            </p>
-            <div className="pt-4">
-              <button
-                onClick={handleClose}
-                className="px-6 py-2.5 rounded-full text-sm font-semibold bg-white/[0.08] hover:bg-white/[0.15] text-white transition-colors"
-              >
-                {language === "fr" ? "Fermer" : "Close"}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-5">
-            {/* Sender Info (2 cols) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-300">
-                  {language === "fr" ? "Votre nom ou entité *" : "Your Name / Organization *"}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={senderName}
-                  onChange={(e) => setSenderName(e.target.value)}
-                  placeholder={language === "fr" ? "ex: Marc K. / Club Le Palace" : "e.g. Mark K. / Club Palace"}
-                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-300">
-                  {language === "fr" ? "Votre adresse email *" : "Your Email Address *"}
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
-                  <input
-                    type="email"
-                    required
-                    value={senderEmail}
-                    onChange={(e) => setSenderEmail(e.target.value)}
-                    placeholder="contact@example.com"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Phone / WhatsApp */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-zinc-300">
-                {language === "fr" ? "Numéro WhatsApp / Téléphone (conseillé)" : "WhatsApp / Phone Number (recommended)"}
-              </label>
-              <div className="relative">
-                <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
-                <input
-                  type="tel"
-                  value={senderPhone}
-                  onChange={(e) => setSenderPhone(e.target.value)}
-                  placeholder="+225 07 12 34 56 78 / +33 6 12 34 56 78"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
-                />
-              </div>
-            </div>
-
-            {/* Event Type */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-zinc-300">
-                {language === "fr" ? "Type de prestation *" : "Performance Type *"}
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {EVENT_TYPES.map((type) => (
-                  <button
-                    key={type.id}
-                    type="button"
-                    onClick={() => setEventType(type.id)}
-                    className={`p-2.5 rounded-xl text-xs font-medium border text-left transition-all ${
-                      eventType === type.id
-                        ? "bg-purple-600/25 border-purple-500 text-white shadow-md shadow-purple-600/10 font-bold"
-                        : "bg-white/[0.03] border-white/10 text-zinc-400 hover:text-white hover:bg-white/[0.06]"
-                    }`}
-                  >
-                    {language === "fr" ? type.labelFr : type.labelEn}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Date & City (2 cols) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-300">
-                  {language === "fr" ? "Date de l'événement" : "Event Date"}
-                </label>
-                <div className="relative">
-                  <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
-                  <input
-                    type="date"
-                    value={eventDate}
-                    onChange={(e) => setEventDate(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white focus:outline-none focus:border-purple-500"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-300">
-                  {language === "fr" ? "Ville / Lieu" : "City / Venue"}
-                </label>
-                <div className="relative">
-                  <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
-                  <input
-                    type="text"
-                    value={eventCity}
-                    onChange={(e) => setEventCity(e.target.value)}
-                    placeholder={language === "fr" ? "ex: Lomé, Abidjan, Paris" : "e.g. Lomé, Abidjan, Paris"}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Budget */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-zinc-300">
-                {language === "fr" ? "Budget estimé / Cachet proposé (optionnel)" : "Estimated Budget / Fee Offer (optional)"}
-              </label>
-              <div className="relative">
-                <DollarSign className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
-                <input
-                  type="text"
-                  value={budget}
-                  onChange={(e) => setBudget(e.target.value)}
-                  placeholder={language === "fr" ? "ex: 300 000 FCFA / 1 500 € / À négocier" : "e.g. 500 USD / 1,000 EUR / Negotiable"}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
-                />
-              </div>
-            </div>
-
-            {/* Message */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-zinc-300">
-                {language === "fr" ? "Détails du projet / Message *" : "Project Details / Message *"}
-              </label>
-              <textarea
-                required
-                rows={4}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder={
-                  language === "fr"
-                    ? tr("Décrivez le contexte de la prestation : durée du set DJ, matériel sur place, ambiance souhaitée...", "Describe the gig: set length, on-site equipment, desired vibe...")
-                    : "Describe the event details: set duration, audio gear available, expected vibe..."
-                }
-                className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 no-scrollbar resize-none"
-              />
-            </div>
-
-            {/* Submit Buttons */}
-            <div className="pt-2 flex items-center justify-end gap-3 border-t border-white/[0.08]">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="px-5 py-2.5 rounded-full text-xs font-semibold text-zinc-400 hover:text-white transition-colors"
-              >
-                {language === "fr" ? "Annuler" : "Cancel"}
-              </button>
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 hover:opacity-95 shadow-lg shadow-purple-600/30 transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>{language === "fr" ? "Envoi en cours..." : "Sending..."}</span>
-                  </>
-                ) : (
-                  <>
-                    <Send className="h-4 w-4" />
-                    <span>{language === "fr" ? "Envoyer la proposition" : "Send Inquiry"}</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-    </div>,
-    document.body
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
+          <Button type="button" variant="ghost" onClick={handleClose}>{tr("Annuler", "Cancel")}</Button>
+          <Button type="submit" isLoading={isSubmitting}>{tr("Envoyer la demande", "Send request")}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

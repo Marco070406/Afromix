@@ -30,6 +30,12 @@ export function formatCount(n: number): string {
   return n.toString();
 }
 
+/** « 1 écoute », « 12 écoutes », « 3.4k plays » */
+export function playsLabel(count: number, language: "fr" | "en"): string {
+  const noun = language === "fr" ? (count < 2 ? "écoute" : "écoutes") : count === 1 ? "play" : "plays";
+  return `${formatCount(count)} ${noun}`;
+}
+
 /** Retourne le temps relatif : "il y a 2 jours" / "2d ago" */
 export function timeAgo(dateStr: string | null | undefined, lang: "fr" | "en" = "fr"): string {
   if (!dateStr) return "";

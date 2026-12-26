@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { mixesApi } from "@/app/(frontend)/lib/api/mixes";
 import { resampleWaveform } from "@/app/(frontend)/lib/waveform";
@@ -27,21 +27,43 @@ interface WaveformProps {
   currentTime: number;
   duration: number;
   onSeek: (seconds: number) => void;
-  /** Nombre de barres affichées (les 500 valeurs sont regroupées) */
-  bars?: number;
+  /** Largeur d'une barre et de son espace, en pixels : le nombre de barres suit la place disponible */
+  pitch?: number;
+  /** Mix pas encore lancé : toute la forme d'onde prend le dégradé de marque */
+  idle?: boolean;
+  /** Fait pousser les barres à l'apparition (accueil uniquement) */
+  grow?: boolean;
   className?: string;
 }
 
 const KEY_STEP_SEC = 5;
+const DEFAULT_BARS = 120;
+
+/** Nombre de barres qui tiennent dans l'élément, recalculé quand sa largeur change. */
+function useBarCount(pitch: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [count, setCount] = useState(DEFAULT_BARS);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width;
+      if (width > 0) setCount(Math.max(24, Math.round(width / pitch)));
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [pitch]);
+  return { ref, count };
+}
 
 /** Forme d'onde cliquable : partie écoutée en dégradé, survol avec l'instant, flèches du clavier. */
-export function Waveform({ values, currentTime, duration, onSeek, bars = 120, className }: WaveformProps) {
+export function Waveform({ values, currentTime, duration, onSeek, pitch = 5, idle = false, grow = false, className }: WaveformProps) {
   const { tr } = useI18n();
   const gradientId = useId();
   const clipId = useId();
+  const { ref, count } = useBarCount(pitch);
   const [hover, setHover] = useState<{ x: number; time: number } | null>(null);
-  const shown = useMemo(() => resampleWaveform(values, bars), [values, bars]);
-  const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
+  const shown = useMemo(() => resampleWaveform(values, count), [values, count]);
+  const progress = idle ? 1 : duration > 0 ? Math.min(1, currentTime / duration) : 0;
   const n = shown.length;
 
   const timeAt = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -61,11 +83,17 @@ export function Waveform({ values, currentTime, duration, onSeek, bars = 120, cl
 
   const bar = (v: number, i: number) => {
     const h = Math.max(4, v);
-    return <rect key={i} x={i + 0.18} y={(100 - h) / 2} width={0.64} height={h} rx={0.3} />;
+    return (
+      <rect
+        key={i} x={i + 0.2} y={(100 - h) / 2} width={0.6} height={h}
+        style={grow ? ({ "--i": i } as React.CSSProperties) : undefined}
+      />
+    );
   };
 
   return (
     <div
+      ref={ref}
       role="slider"
       tabIndex={0}
       aria-label={tr("Position dans le mix", "Position in the mix")}
@@ -77,27 +105,26 @@ export function Waveform({ values, currentTime, duration, onSeek, bars = 120, cl
       onMouseMove={(e) => duration > 0 && setHover(timeAt(e))}
       onMouseLeave={() => setHover(null)}
       onKeyDown={onKeyDown}
-      className={cn("relative cursor-pointer select-none outline-none focus-visible:ring-2 focus-visible:ring-purple-500/60 rounded", className)}
+      className={cn("relative cursor-pointer select-none rounded-sm", className)}
     >
-      <svg viewBox={`0 0 ${n} 100`} preserveAspectRatio="none" className="h-full w-full block" aria-hidden>
+      <svg viewBox={`0 0 ${n} 100`} preserveAspectRatio="none" className={cn("h-full w-full block", grow && "wave-grow")} aria-hidden>
         <defs>
-          <linearGradient id={gradientId} x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0%" stopColor="#A855F7" />
-            <stop offset="60%" stopColor="#EC4899" />
-            <stop offset="100%" stopColor="#F5B83D" />
+          <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1={0} x2={n} y1={0} y2={0}>
+            <stop offset="0%" stopColor="#9333EA" />
+            <stop offset="100%" stopColor="#EC4899" />
           </linearGradient>
           <clipPath id={clipId}>
             <rect x={0} y={0} width={progress * n} height={100} />
           </clipPath>
         </defs>
-        <g fill="rgba(255,255,255,0.22)">{shown.map(bar)}</g>
+        {!idle && <g fill="rgba(255,255,255,0.26)">{shown.map(bar)}</g>}
         <g fill={`url(#${gradientId})`} clipPath={`url(#${clipId})`}>{shown.map(bar)}</g>
       </svg>
       {hover && (
         <>
           <span className="pointer-events-none absolute top-0 bottom-0 w-px bg-white/60" style={{ left: hover.x }} />
           <span
-            className="pointer-events-none absolute -top-7 -translate-x-1/2 px-2 py-0.5 rounded-md bg-zinc-800 text-[11px] text-white shadow-lg tabular-nums"
+            className="pointer-events-none absolute -top-7 -translate-x-1/2 px-2 py-0.5 rounded-md bg-surface-3 text-xs text-white shadow-lg tabular-nums"
             style={{ left: hover.x }}
           >
             {timestamp(hover.time)}

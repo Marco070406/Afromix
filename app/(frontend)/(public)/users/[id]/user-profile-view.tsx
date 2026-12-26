@@ -1,8 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { ListMusic, MapPin, CalendarDays, Users } from "lucide-react";
+import { Avatar } from "@/app/(frontend)/components/ui/avatar";
+import { PlaylistCover } from "@/app/(frontend)/components/playlists/playlist-cover";
+import { SectionHeader } from "@/app/(frontend)/components/ui/page-header";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { ReportButton } from "@/app/(frontend)/components/reports/report-button";
 
@@ -32,78 +33,45 @@ export function UserProfileView({ profile }: { profile: PublicUserProfile }) {
     month: "long",
     year: "numeric",
   });
-  const initial = profile.displayName.trim().charAt(0).toUpperCase() || "A";
+  const facts = [
+    profile.location,
+    tr(`membre depuis ${since}`, `member since ${since}`),
+    tr(`${profile.followingCount} abonnement${profile.followingCount > 1 ? "s" : ""}`, `following ${profile.followingCount}`),
+  ].filter(Boolean).join(", ");
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-10">
-      <header className="flex flex-col sm:flex-row items-center sm:items-end gap-6 text-center sm:text-left">
-        <div className="relative h-28 w-28 rounded-full overflow-hidden flex-shrink-0 ring-4 ring-white/10 shadow-xl shadow-purple-900/30">
-          {profile.avatarUrl ? (
-            <Image src={profile.avatarUrl} alt={profile.displayName} fill className="object-cover" sizes="112px" />
-          ) : (
-            <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-purple-600 to-pink-600 text-4xl font-bold text-white">
-              {initial}
-            </div>
-          )}
+    <div className="page">
+      <header className="mb-12 flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-8">
+        <Avatar src={profile.avatarUrl} name={profile.displayName} size={144} priority className="h-28 w-28 text-5xl sm:h-36 sm:w-36" />
+        <div className="min-w-0 flex-1">
+          <h1 className="type-poster break-words text-5xl text-white sm:text-7xl">{profile.displayName}</h1>
+          <p className="mt-3 text-sm text-muted first-letter:uppercase sm:text-base">{facts}</p>
+          {profile.bio && <p className="mt-2 max-w-[60ch] whitespace-pre-line text-zinc-200">{profile.bio}</p>}
         </div>
-        <div className="min-w-0 space-y-2">
-          <p className="text-xs uppercase tracking-widest text-zinc-500">{tr("Auditeur", "Listener")}</p>
-          <h1 className="text-3xl sm:text-4xl font-bold text-white break-words">{profile.displayName}</h1>
-          <div className="flex flex-wrap justify-center sm:justify-start gap-x-4 gap-y-1 text-sm text-zinc-400">
-            {profile.location && (
-              <span className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" />{profile.location}</span>
-            )}
-            <span className="flex items-center gap-1.5">
-              <CalendarDays className="h-3.5 w-3.5" />
-              {tr(`Membre depuis ${since}`, `Member since ${since}`)}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Users className="h-3.5 w-3.5" />
-              {tr(`${profile.followingCount} abonnement${profile.followingCount > 1 ? "s" : ""}`, `Following ${profile.followingCount}`)}
-            </span>
-          </div>
-          {profile.bio && <p className="text-sm text-zinc-300 max-w-2xl whitespace-pre-line">{profile.bio}</p>}
-        </div>
-        <div className="sm:ml-auto">
-          <ReportButton targetType="USER" targetId={profile.id} targetLabel={profile.displayName} ownerId={profile.id} />
-        </div>
+        <ReportButton targetType="USER" targetId={profile.id} targetLabel={profile.displayName} ownerId={profile.id} />
       </header>
 
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold text-white">{tr("Playlists publiques", "Public playlists")}</h2>
+      <section>
+        <SectionHeader title={tr("Playlists publiques", "Public playlists")} />
         {profile.playlists.length === 0 ? (
-          <p className="text-sm text-zinc-500">
-            {tr("Aucune playlist publique pour le moment.", "No public playlists yet.")}
-          </p>
+          <p className="text-muted">{tr("Aucune playlist publique pour le moment.", "No public playlists yet.")}</p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid gap-x-10 border-b border-line lg:grid-cols-2">
             {profile.playlists.map((playlist) => (
-              <Link
-                key={playlist.id}
-                href={`/playlists/${playlist.id}`}
-                className="group flex items-center gap-4 p-3.5 rounded-2xl bg-white/[0.025] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.10] transition-all"
-              >
-                <div className="relative h-14 w-14 rounded-xl overflow-hidden flex-shrink-0">
-                  {playlist.coverUrl ? (
-                    <Image src={playlist.coverUrl} alt={playlist.title} fill className="object-cover" sizes="56px" />
-                  ) : (
-                    <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-purple-600/60 to-pink-600/60">
-                      <ListMusic className="h-5 w-5 text-white/80" />
-                    </div>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-white truncate group-hover:text-purple-300 transition-colors">
-                    {playlist.title}
-                  </p>
-                  {playlist.description && <p className="text-xs text-zinc-500 truncate">{playlist.description}</p>}
-                  <p className="text-xs text-zinc-600 mt-0.5">
-                    {tr(`${playlist.itemCount} titre${playlist.itemCount > 1 ? "s" : ""}`, `${playlist.itemCount} track${playlist.itemCount !== 1 ? "s" : ""}`)}
-                  </p>
-                </div>
-              </Link>
+              <li key={playlist.id} className="border-t border-line">
+                <Link href={`/playlists/${playlist.id}`} className="group flex items-center gap-4 py-3">
+                  <PlaylistCover src={playlist.coverUrl} size={72} className="h-[72px] w-[72px]" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-lg font-bold text-white underline-offset-4 group-hover:underline">{playlist.title}</span>
+                    {playlist.description && <span className="block truncate text-sm text-muted">{playlist.description}</span>}
+                    <span className="block text-sm text-subtle">
+                      {tr(`${playlist.itemCount} titre${playlist.itemCount > 1 ? "s" : ""}`, `${playlist.itemCount} track${playlist.itemCount !== 1 ? "s" : ""}`)}
+                    </span>
+                  </span>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </section>
     </div>

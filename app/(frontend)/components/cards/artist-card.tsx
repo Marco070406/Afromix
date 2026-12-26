@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { UserCheck, Users, Headphones } from "lucide-react";
+import { Headphones } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -10,7 +10,8 @@ import type { ArtistSummary } from "@/types/api";
 import { socialApi } from "@/app/(frontend)/lib/api/social";
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
-import { formatCount, genreLabel, cn } from "@/app/(frontend)/lib/utils";
+import { VerifiedBadge } from "@/app/(frontend)/components/ui/verified-badge";
+import { countryName, formatCount, genreLabel, cn } from "@/app/(frontend)/lib/utils";
 
 interface ArtistCardProps {
   artist: ArtistSummary;
@@ -53,79 +54,66 @@ export function ArtistCard({ artist, isFollowing: initialFollowing }: ArtistCard
     onError: () => toast.error(tr("Erreur", "Error")),
   });
 
-  const handleFollow = (e: React.MouseEvent) => {
-    e.preventDefault();
+  const handleFollow = () => {
     if (!user) { toast.error(t("player.loginToFollow")); return; }
     followMutation.mutate();
   };
 
-  return (
-    <Link href={`/artists/${artist.slug}`} className="group flex flex-col items-center gap-3 p-4 rounded-2xl bg-surface border border-line hover:bg-surface-2 hover:border-line-strong transition-colors duration-200">
-      {/* Avatar */}
-      <div className="relative h-20 w-20 rounded-full overflow-hidden bg-surface-3 ring-2 ring-line-strong group-hover:ring-brand/50 transition-all">
-        {artist.avatarUrl && !imgErr ? (
-          <Image
-            src={artist.avatarUrl}
-            alt={artist.stageName}
-            fill
-            className="object-cover"
-            sizes="80px"
-            onError={() => setImgErr(true)}
-          />
-        ) : (
-          <div className="h-full w-full flex items-center justify-center bg-surface-3">
-            <Headphones className="h-8 w-8 text-subtle" />
-          </div>
-        )}
-        {artist.verified && (
-          <div className="absolute bottom-0 right-0 h-5 w-5 rounded-full bg-blue-500 flex items-center justify-center ring-2 ring-surface">
-            <UserCheck className="h-2.5 w-2.5 text-white" />
-          </div>
-        )}
-      </div>
+  const meta = [
+    artist.country ? countryName(artist.country, language) : null,
+    artist.genres[0] ? genreLabel(artist.genres[0], language) : null,
+  ].filter(Boolean).join(", ");
 
-      {/* Info */}
-      <div className="text-center min-w-0 w-full space-y-0.5">
-        <p className="text-sm font-semibold text-white truncate">{artist.stageName}</p>
-        <div className="flex items-center justify-center gap-2 text-xs text-muted">
-          {artist.country && <span>{artist.country}</span>}
-          {artist.availableForBooking && (
-            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-semibold">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Booking
-            </span>
+  return (
+    <article className="group flex min-w-0 flex-col items-center gap-3 text-center">
+      <Link href={`/artists/${artist.slug}`} tabIndex={-1} aria-hidden className="block w-full max-w-44">
+        <div className="relative aspect-square w-full overflow-hidden rounded-full bg-surface-3">
+          {artist.avatarUrl && !imgErr ? (
+            <Image
+              src={artist.avatarUrl}
+              alt=""
+              fill
+              className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+              sizes="176px"
+              onError={() => setImgErr(true)}
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center">
+              <Headphones className="h-10 w-10 text-subtle" />
+            </div>
           )}
         </div>
-        <div className="flex items-center justify-center gap-1 text-xs text-subtle tabular-nums">
-          <Users className="h-3 w-3" />
-          <span>{formatCount(artist.followerCount)}</span>
-        </div>
+      </Link>
+
+      <div className="w-full min-w-0">
+        <p className="flex items-center justify-center gap-1 text-base font-semibold text-white">
+          <Link href={`/artists/${artist.slug}`} className="truncate hover:underline underline-offset-2">{artist.stageName}</Link>
+          {artist.verified && <VerifiedBadge />}
+        </p>
+        <p className="truncate text-sm text-muted">{meta}</p>
+        <p className="text-xs text-subtle tabular-nums">
+          {formatCount(artist.followerCount)} {t("common.followers")}
+        </p>
+        {artist.availableForBooking && (
+          <p className="mt-1 text-xs font-medium text-gold">{tr("Disponible en booking", "Open to bookings")}</p>
+        )}
       </div>
 
-      {/* Genres */}
-      {artist.genres.length > 0 && (
-        <div className="flex flex-wrap justify-center gap-1">
-          {artist.genres.slice(0, 2).map((g) => (
-            <span key={g} className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.05] text-muted">
-              {genreLabel(g, language)}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Follow button */}
       <button
+        type="button"
         onClick={handleFollow}
         disabled={followMutation.isPending}
+        aria-pressed={following}
+        aria-label={following ? tr(`Ne plus suivre ${artist.stageName}`, `Unfollow ${artist.stageName}`) : tr(`Suivre ${artist.stageName}`, `Follow ${artist.stageName}`)}
         className={cn(
-          "w-full text-xs font-semibold py-1.5 rounded-full transition-colors",
+          "mt-auto h-9 rounded-full border px-5 text-sm font-semibold active:scale-[0.97]",
           following
-            ? "bg-transparent text-muted border border-line-strong hover:text-red-400 hover:border-red-500/40"
-            : "bg-white text-black border border-transparent hover:bg-zinc-200"
+            ? "border-line text-muted hover:border-red-500/40 hover:text-red-400"
+            : "border-line-strong text-white hover:border-white/40 hover:bg-white/[0.06]"
         )}
       >
         {following ? t("btn.following") : t("btn.follow")}
       </button>
-    </Link>
+    </article>
   );
 }

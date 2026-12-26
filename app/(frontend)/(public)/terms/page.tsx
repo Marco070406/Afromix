@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/app/(frontend)/components/ui/page-header";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 
 export default function TermsPage() {
@@ -51,16 +52,16 @@ export default function TermsPage() {
   ];
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-10 space-y-8">
-      <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-        {tr("Conditions générales", "Terms of service")}
-      </h1>
-      {sections.map((section) => (
-        <section key={section.title} className="space-y-2">
-          <h2 className="text-lg font-bold text-white">{section.title}</h2>
-          <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">{section.text}</p>
-        </section>
-      ))}
+    <div className="page">
+      <PageHeader title={tr("Conditions générales", "Terms of service")} />
+      <div className="border-b border-line">
+        {sections.map((section) => (
+          <section key={section.title} className="grid gap-2 border-t border-line py-7 md:grid-cols-[16rem_minmax(0,1fr)] md:gap-10">
+            <h2 className="text-xl font-bold text-white">{section.title}</h2>
+            <p className="max-w-[68ch] text-base leading-relaxed text-zinc-200">{section.text}</p>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

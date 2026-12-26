@@ -105,7 +105,7 @@ export function Header() {
 
   return (
     <div className="sticky top-0 z-40">
-      <header className="flex h-16 items-center gap-4 border-b border-line bg-bg/80 backdrop-blur-xl px-4 lg:px-6">
+      <header className="flex h-16 items-center gap-4 bg-bg px-4 lg:px-10">
         {/* Mobile logo */}
         <Link href="/" className="flex lg:hidden items-center flex-shrink-0" aria-label={tr("AfroMix — Accueil", "AfroMix — Home")}>
           <AfromixLogo height={30} />
@@ -115,14 +115,14 @@ export function Header() {
         <div className="hidden lg:flex items-center gap-1">
           <button
             onClick={() => router.back()}
-            className="h-8 w-8 rounded-full bg-surface-2 flex items-center justify-center text-muted hover:text-white hover:bg-surface-3 transition-colors"
+            className="h-9 w-9 rounded-full flex items-center justify-center text-muted hover:text-white hover:bg-white/[0.06]"
             aria-label={tr("Retour", "Back")}
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             onClick={() => router.forward()}
-            className="h-8 w-8 rounded-full bg-surface-2 flex items-center justify-center text-muted hover:text-white hover:bg-surface-3 transition-colors"
+            className="h-9 w-9 rounded-full flex items-center justify-center text-muted hover:text-white hover:bg-white/[0.06]"
             aria-label={tr("Suivant", "Forward")}
           >
             <ChevronRight className="h-4 w-4" />
@@ -166,7 +166,7 @@ export function Header() {
                     <p className="text-sm font-semibold text-white truncate">
                       {user.profile?.displayName ?? user.email}
                     </p>
-                    <p className="text-xs text-zinc-500 truncate">{user.email}</p>
+                    <p className="text-xs text-subtle truncate">{user.email}</p>
                   </div>
 
                   {/* Mon Profil */}
@@ -230,13 +230,13 @@ export function Header() {
             <div className="hidden sm:flex items-center gap-2">
               <Link
                 href="/login"
-                className="h-9 px-4 flex items-center justify-center text-xs font-bold text-zinc-300 hover:text-white hover:bg-white/[0.06] rounded-full transition-colors whitespace-nowrap"
+                className="h-9 px-4 flex items-center justify-center text-sm font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.06] rounded-full transition-colors whitespace-nowrap"
               >
                 {t("btn.login")}
               </Link>
               <Link
                 href="/register"
-                className="h-9 px-5 flex items-center justify-center text-xs font-bold text-white rounded-full bg-brand-gradient shadow-md shadow-brand/20 whitespace-nowrap"
+                className="h-9 px-5 flex items-center justify-center text-sm font-semibold text-white rounded-full bg-brand-gradient whitespace-nowrap"
               >
                 {t("btn.register")}
               </Link>
@@ -245,7 +245,7 @@ export function Header() {
 
           {/* Mobile menu toggle */}
           <button
-            className="lg:hidden h-9 w-9 rounded-full flex items-center justify-center text-zinc-400 hover:text-white transition-colors"
+            className="lg:hidden h-11 w-11 -mr-2 rounded-full flex items-center justify-center text-zinc-400 hover:text-white transition-colors"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label={mobileMenuOpen ? tr("Fermer le menu", "Close menu") : tr("Ouvrir le menu", "Open menu")}
             aria-expanded={mobileMenuOpen}
@@ -264,7 +264,7 @@ export function Header() {
             onClick={() => setMobileMenuOpen(false)}
           />
           {/* Menu panel */}
-          <div className="lg:hidden fixed top-16 left-0 right-0 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain bg-surface border-b border-line px-4 py-4 flex flex-col gap-3 animate-fade-in-up">
+          <div className="lg:hidden fixed top-16 left-0 right-0 z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain bg-surface border-b border-line px-4 py-4 flex flex-col gap-3 animate-slide-down">
             {/* Découverte : ces pages n'ont pas d'onglet dans la barre du bas sur mobile */}
             <nav aria-label={t("nav.discover")} className="grid grid-cols-2 gap-2">
               {[
@@ -317,7 +317,7 @@ export function Header() {
                     <p className="text-sm font-medium text-white truncate">
                       {user.profile?.displayName ?? user.email}
                     </p>
-                    <p className="text-xs text-zinc-500 truncate">{user.email}</p>
+                    <p className="text-xs text-subtle truncate">{user.email}</p>
                   </div>
                 </Link>
 
@@ -421,7 +421,7 @@ export function Header() {
                   type="button"
                   onClick={() => setLanguage("fr")}
                   className={cn(
-                    "px-2.5 py-1 rounded-full text-xs font-bold transition-all",
+                    "px-2.5 py-1 rounded-full text-xs font-semibold transition",
                     language === "fr"
                       ? "bg-surface-3 text-white"
                       : "text-zinc-400 hover:text-white"
@@ -433,7 +433,7 @@ export function Header() {
                   type="button"
                   onClick={() => setLanguage("en")}
                   className={cn(
-                    "px-2.5 py-1 rounded-full text-xs font-bold transition-all",
+                    "px-2.5 py-1 rounded-full text-xs font-semibold transition",
                     language === "en"
                       ? "bg-surface-3 text-white"
                       : "text-zinc-400 hover:text-white"

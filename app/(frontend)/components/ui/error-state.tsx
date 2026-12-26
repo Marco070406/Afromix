@@ -10,23 +10,21 @@ interface ErrorStateProps {
   onRetry?: () => void;
 }
 
-export function ErrorState({
-  title,
-  message,
-  onRetry,
-}: ErrorStateProps) {
+export function ErrorState({ title, message, onRetry }: ErrorStateProps) {
   const { tr } = useI18n();
   return (
-    <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
-      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-red-500/10 text-red-400">
-        <AlertCircle className="h-8 w-8" />
-      </div>
+    <div role="alert" className="flex flex-col items-start gap-4 rounded-2xl border border-red-500/30 bg-red-500/[0.06] px-6 py-8 sm:px-10">
+      <AlertCircle aria-hidden className="h-7 w-7 text-red-400" />
       <div>
-        <p className="text-base font-medium text-zinc-300">{title ?? tr("Une erreur est survenue", "Something went wrong")}</p>
-        <p className="mt-1 text-sm text-zinc-500">{message ?? tr("Impossible de charger les données.", "Couldn't load the data.")}</p>
+        <p className="font-display text-xl font-bold text-white [font-stretch:84%]">
+          {title ?? tr("Le chargement a échoué", "Loading failed")}
+        </p>
+        <p className="mt-1 max-w-[52ch] text-sm text-muted">
+          {message ?? tr("Vérifiez votre connexion, puis réessayez.", "Check your connection, then try again.")}
+        </p>
       </div>
       {onRetry && (
-        <Button variant="secondary" size="sm" onClick={onRetry}>
+        <Button variant="secondary" onClick={onRetry}>
           {tr("Réessayer", "Try again")}
         </Button>
       )}

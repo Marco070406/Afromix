@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Play, Pause, Heart, ListPlus, Music } from "lucide-react";
+import { Play, Heart, ListPlus, Music } from "lucide-react";
 import type { TrackSummary } from "@/types/api";
-import { usePlayer, type PlayerTrack } from "@/app/(frontend)/providers/player-provider";
+import { usePlayer } from "@/app/(frontend)/providers/player-provider";
 import { useLikedMixIds } from "@/app/(frontend)/hooks/use-liked-mix-ids";
 import { useAddToPlaylist } from "@/app/(frontend)/providers/playlist-modal-provider";
 import { formatDuration, genreLabel, cn } from "@/app/(frontend)/lib/utils";
+import { trackToPlayerTrack } from "@/app/(frontend)/lib/player-track";
+import { PlayingBars } from "@/app/(frontend)/components/ui/playing-bars";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 
 interface TrackRowProps {
@@ -15,15 +17,6 @@ interface TrackRowProps {
   index?: number;
   showArtist?: boolean;
   onTimestampClick?: (seconds: number) => void;
-}
-
-function trackToPlayerTrack(t: TrackSummary): PlayerTrack | null {
-  if (!t.audioUrl || !t.artist) return null;
-  return {
-    id: t.id, slug: t.slug, title: t.title,
-    audioUrl: t.audioUrl, coverUrl: t.coverUrl, durationSec: t.durationSec,
-    artist: t.artist, type: "track",
-  };
 }
 
 export function TrackRow({ track, index, showArtist = true }: TrackRowProps) {
@@ -43,30 +36,27 @@ export function TrackRow({ track, index, showArtist = true }: TrackRowProps) {
 
   return (
     <div className={cn(
-      "group flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/[0.04] transition-colors cursor-pointer",
+      "group flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/[0.04] transition-colors",
       isCurrentTrack && "bg-white/[0.04]"
     )}>
-      {/* Index / Play button */}
-      <div className="w-6 flex-shrink-0 flex items-center justify-center">
-        {isCurrentTrack && isPlaying ? (
-          <button onClick={handlePlay} className="text-purple-400">
-            <Pause className="h-4 w-4" />
-          </button>
+      {/* Rang et bouton lecture */}
+      <button
+        type="button"
+        onClick={handlePlay}
+        className="relative flex h-10 w-8 flex-shrink-0 items-center justify-center text-white"
+        aria-label={isCurrentTrack && isPlaying ? tr(`Mettre en pause ${track.title}`, `Pause ${track.title}`) : tr(`Écouter ${track.title}`, `Play ${track.title}`)}
+      >
+        {isCurrentTrack ? (
+          <PlayingBars paused={!isPlaying} className="text-purple-300" />
         ) : (
           <>
-            <span className={cn("text-xs text-zinc-600 group-hover:hidden", !index && "hidden")}>
-              {index}
-            </span>
-            <button
-              onClick={handlePlay}
-              className={cn("text-white", index ? "hidden group-hover:block" : "block")}
-              aria-label={tr("Lire", "Play")}
-            >
-              <Play className="h-4 w-4" />
-            </button>
+            {index !== undefined && (
+              <span className="text-sm text-subtle tabular-nums group-hover:opacity-0 group-focus-within:opacity-0">{index}</span>
+            )}
+            <Play className={cn("h-4 w-4 fill-current", index !== undefined && "absolute opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")} />
           </>
         )}
-      </div>
+      </button>
 
       {/* Cover */}
       <div className="relative h-10 w-10 rounded-lg overflow-hidden flex-shrink-0 bg-zinc-800">
@@ -85,17 +75,17 @@ export function TrackRow({ track, index, showArtist = true }: TrackRowProps) {
           {track.title}
         </p>
         {showArtist && track.artist && (
-          <Link href={`/artists/${track.artist.slug}`} className="text-xs text-zinc-500 hover:text-zinc-300 truncate block transition-colors" onClick={(e) => e.stopPropagation()}>
+          <Link href={`/artists/${track.artist.slug}`} className="text-xs text-subtle hover:text-zinc-300 truncate block transition-colors" onClick={(e) => e.stopPropagation()}>
             {track.artist.stageName}
           </Link>
         )}
       </div>
 
       {/* Genre */}
-      <span className="hidden sm:block text-xs text-zinc-600">{genreLabel(track.genre, language)}</span>
+      <span className="hidden sm:block text-xs text-subtle">{genreLabel(track.genre, language)}</span>
 
       {/* Actions: Add to playlist & Like */}
-      <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all">
+      <div className="flex items-center gap-1 reveal-on-hover">
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -107,7 +97,7 @@ export function TrackRow({ track, index, showArtist = true }: TrackRowProps) {
               artistName: track.artist?.stageName,
             });
           }}
-          className="text-zinc-600 hover:text-purple-400 transition-colors p-1"
+          className="hidden sm:block text-subtle hover:text-white p-2"
           aria-label={tr("Ajouter à une playlist", "Add to a playlist")}
           title={tr("Ajouter à une playlist", "Add to a playlist")}
         >
@@ -116,15 +106,16 @@ export function TrackRow({ track, index, showArtist = true }: TrackRowProps) {
         <button
           onClick={(e) => { e.stopPropagation(); toggleLike(track.id); }}
           disabled={isPending}
-          className={cn("transition-all p-1", liked && "text-pink-500")}
-          aria-label={tr("J'aime", "Like")}
+          className={cn("p-2", liked && "text-pink-500")}
+          aria-pressed={liked}
+          aria-label={tr(`J'aime ${track.title}`, `Like ${track.title}`)}
         >
-          <Heart className={cn("h-4 w-4", liked ? "fill-current text-pink-500" : "text-zinc-600 hover:text-pink-400")} />
+          <Heart className={cn("h-4 w-4", liked ? "fill-current text-pink-500" : "text-subtle hover:text-pink-400")} />
         </button>
       </div>
 
       {/* Duration */}
-      <span className="text-xs text-zinc-600 w-10 text-right flex-shrink-0">
+      <span className="text-xs text-subtle tabular-nums w-10 text-right flex-shrink-0">
         {formatDuration(track.durationSec)}
       </span>
     </div>

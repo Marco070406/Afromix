@@ -28,7 +28,7 @@ export function ReportButton({ ownerId, compact = false, ...target }: ReportButt
   return (
     <>
       {compact ? (
-        <button type="button" onClick={() => setOpen(true)} aria-label={label} title={label} className="p-1 text-zinc-500 hover:text-red-400 transition-colors">
+        <button type="button" onClick={() => setOpen(true)} aria-label={label} title={label} className="hit-area p-1 text-subtle hover:text-red-400">
           <Flag className="h-3.5 w-3.5" />
         </button>
       ) : (

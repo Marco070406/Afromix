@@ -5,7 +5,7 @@ import "./(frontend)/globals.css";
 import { AfromixSymbol } from "./(frontend)/components/brand/afromix-logo";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
-const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
+const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], axes: ["wdth", "opsz"] });
 
 export const metadata: Metadata = {
   title: "Page introuvable · AfroMix",
@@ -18,12 +18,14 @@ export default function GlobalNotFound() {
   return (
     <html lang="fr" className={`${geist.variable} ${bricolage.variable} h-full`}>
       <body className="h-full bg-bg text-white antialiased">
-        <main className="min-h-full flex flex-col items-center justify-center gap-5 px-4 text-center">
-          <AfromixSymbol size={72} />
-          <h1 className="text-4xl font-black tracking-tight">Page introuvable</h1>
-          <p className="text-muted">Cette page n&apos;existe pas. / This page does not exist.</p>
-          <Link href="/" className="inline-flex items-center rounded-full bg-brand-gradient px-6 h-11 text-sm font-semibold text-white">
-            Retour à l&apos;accueil / Back home
+        <main className="page relative flex min-h-full flex-col items-start justify-center gap-6 overflow-hidden">
+          <AfromixSymbol size={96} />
+          <h1 className="type-poster text-6xl sm:text-8xl">Page introuvable</h1>
+          <p className="max-w-[52ch] text-muted">
+            Cette adresse n&apos;existe pas ou plus. <span lang="en">This page doesn&apos;t exist or has moved.</span>
+          </p>
+          <Link href="/" className="inline-flex h-12 items-center rounded-full bg-brand-gradient px-6 font-semibold text-white">
+            Retour à l&apos;accueil / Home
           </Link>
         </main>
       </body>

@@ -1,15 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Mail, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { authApi } from "@/app/(frontend)/lib/api/auth";
 import { ApiError } from "@/app/(frontend)/lib/api/client";
 import { Button } from "@/app/(frontend)/components/ui/button";
 import { Input } from "@/app/(frontend)/components/ui/input";
-import { AfromixSymbol } from "@/app/(frontend)/components/brand/afromix-logo";
+import { AuthLink, AuthShell } from "@/app/(frontend)/components/auth/auth-shell";
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { cn } from "@/app/(frontend)/lib/utils";
@@ -119,22 +118,13 @@ function VerifyEmailContent() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg px-4 py-12">
-      <div className="relative w-full max-w-sm">
-        <div className="flex flex-col items-center gap-3 mb-8 text-center">
-          <Link href="/" aria-label="AfroMix">
-            <AfromixSymbol size={56} />
-          </Link>
-          <h1 className="text-2xl font-bold text-white">{tr("Confirmez votre adresse", "Confirm your email")}</h1>
-          {emailConfirmed && (
-            <p className="text-sm text-muted">
-              {tr("Entrez le code à 6 chiffres envoyé à", "Enter the 6-digit code sent to")}{" "}
-              <span className="font-semibold text-white break-all">{email}</span>
-            </p>
-          )}
-        </div>
-
-        <div className="rounded-2xl bg-surface border border-line p-6">
+    <AuthShell
+      title={tr("Confirmez votre adresse", "Confirm your email")}
+      description={emailConfirmed
+        ? <>{tr("Entrez le code à 6 chiffres envoyé à", "Enter the 6-digit code sent to")} <span className="break-all font-semibold text-white">{email}</span></>
+        : tr("Indiquez l'adresse utilisée à l'inscription.", "Enter the email you signed up with.")}
+      footer={<AuthLink href="/login">{tr("Retour à la connexion", "Back to login")}</AuthLink>}
+    >
           {!emailConfirmed ? (
             <form
               onSubmit={(e) => {
@@ -143,19 +133,16 @@ function VerifyEmailContent() {
               }}
               className="flex flex-col gap-4"
             >
-              <p className="text-sm text-muted">
-                {tr("Indiquez l'adresse utilisée à l'inscription.", "Enter the email you signed up with.")}
-              </p>
               <Input
-                label="Email"
+                label={tr("Adresse e-mail", "Email address")}
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value.trim())}
-                placeholder="dj@example.com"
-                leftIcon={<Mail className="h-4 w-4" />}
+                autoComplete="email"
+                placeholder={tr("vous@exemple.com", "you@example.com")}
               />
-              <Button type="submit" className="w-full">{tr("Continuer", "Continue")}</Button>
+              <Button type="submit" size="lg" className="w-full">{tr("Continuer", "Continue")}</Button>
             </form>
           ) : (
             <form
@@ -181,26 +168,25 @@ function VerifyEmailContent() {
                     disabled={submitting}
                     aria-label={tr(`Chiffre ${i + 1}`, `Digit ${i + 1}`)}
                     className={cn(
-                      "h-14 w-full min-w-0 rounded-xl bg-surface-2 border text-center text-2xl font-bold text-white tabular-nums outline-none transition-colors",
-                      "focus:border-brand focus:ring-2 focus:ring-brand/30",
+                      "h-14 w-full min-w-0 rounded-xl bg-surface-2 border text-center font-display text-3xl font-extrabold text-white tabular-nums",
                       error ? "border-red-500/60" : "border-line-strong"
                     )}
                   />
                 ))}
               </div>
 
-              {error && <p className="text-sm text-red-400 text-center" role="alert">{error}</p>}
+              {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
 
-              <Button type="submit" isLoading={submitting} disabled={!digits.every(Boolean)} className="w-full">
+              <Button type="submit" isLoading={submitting} disabled={!digits.every(Boolean)} size="lg" className="w-full">
                 {tr("Vérifier", "Verify")}
               </Button>
 
-              <div className="flex flex-col items-center gap-2 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm">
                 <button
                   type="button"
                   onClick={resend}
                   disabled={cooldown > 0}
-                  className="inline-flex items-center gap-1.5 font-medium text-brand hover:text-white disabled:text-subtle disabled:cursor-not-allowed transition-colors"
+                  className="inline-flex min-h-11 items-center gap-2 font-medium text-white underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:text-subtle disabled:no-underline"
                 >
                   <RotateCw className="h-3.5 w-3.5" />
                   {cooldown > 0
@@ -210,24 +196,17 @@ function VerifyEmailContent() {
                 <button
                   type="button"
                   onClick={() => { setEmailConfirmed(false); setError(null); }}
-                  className="text-subtle hover:text-white transition-colors"
+                  className="min-h-11 text-muted underline-offset-4 hover:text-white hover:underline"
                 >
                   {tr("Changer d'adresse", "Use another email")}
                 </button>
               </div>
-              <p className="text-xs text-subtle text-center">
+              <p className="text-sm text-muted">
                 {tr("Le code expire au bout de 10 minutes. Pensez à vérifier vos spams.", "The code expires after 10 minutes. Check your spam folder.")}
               </p>
             </form>
           )}
-        </div>
-
-        <Link href="/login" className="flex items-center justify-center gap-2 text-sm text-subtle hover:text-white mt-6 transition-colors">
-          <ArrowLeft className="h-4 w-4" />
-          {tr("Retour à la connexion", "Back to login")}
-        </Link>
-      </div>
-    </div>
+    </AuthShell>
   );
 }
 

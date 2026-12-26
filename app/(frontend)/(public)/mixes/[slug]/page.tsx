@@ -4,30 +4,25 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  Play,
-  Pause,
-  Heart,
-  Share2,
-  Clock,
-  Eye,
-  Music2,
-  ListPlus,
-} from "lucide-react";
+import { Heart, ListPlus, Music, Pause, Play, Share2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { mixesApi } from "@/app/(frontend)/lib/api/mixes";
 import { Button } from "@/app/(frontend)/components/ui/button";
-import { Skeleton, TrackRowSkeleton } from "@/app/(frontend)/components/ui/skeleton";
+import { Skeleton } from "@/app/(frontend)/components/ui/skeleton";
 import { ErrorState } from "@/app/(frontend)/components/ui/error-state";
 import { MixCard } from "@/app/(frontend)/components/cards/mix-card";
-import { usePlayer, type PlayerTrack } from "@/app/(frontend)/providers/player-provider";
+import { usePlayer } from "@/app/(frontend)/providers/player-provider";
+import { Tabs } from "@/app/(frontend)/components/ui/tabs";
+import { SectionHeader } from "@/app/(frontend)/components/ui/page-header";
+import { Waveform } from "@/app/(frontend)/components/player/waveform";
+import { mixToPlayerTrack } from "@/app/(frontend)/lib/player-track";
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { useLikedMixIds } from "@/app/(frontend)/hooks/use-liked-mix-ids";
 import { useAddToPlaylist } from "@/app/(frontend)/providers/playlist-modal-provider";
 import { discoveryApi } from "@/app/(frontend)/lib/api/discovery";
 import { MixCommentsThread } from "@/app/(frontend)/components/comments/mix-comments-thread";
-import { formatDuration, formatCount, timeAgo, genreLabel, MIX_TYPE_LABELS, cn } from "@/app/(frontend)/lib/utils";
+import { formatDuration, formatCount, timeAgo, genreLabel, MIX_TYPE_LABELS, cn, playsLabel } from "@/app/(frontend)/lib/utils";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { MixTracklist } from "@/app/(frontend)/components/player/mix-tracklist";
 import { ShareMixDialog } from "@/app/(frontend)/components/share/share-mix-dialog";
@@ -38,7 +33,7 @@ export default function MixDetailPage() {
   const { tr, language } = useI18n();
   const { slug } = useParams<{ slug: string }>();
   const { user } = useAuth();
-  const { play, track: currentTrack, isPlaying, togglePlay, currentTime } = usePlayer();
+  const { play, track: currentTrack, isPlaying, togglePlay, currentTime, duration, seek, resume } = usePlayer();
   const searchParams = useSearchParams();
   const [shareOpen, setShareOpen] = useState(false);
   const { isLiked, toggleLike, isPending: likePending } = useLikedMixIds();
@@ -61,23 +56,26 @@ export default function MixDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="px-4 lg:px-8 py-6 max-w-5xl mx-auto space-y-6">
-        <div className="flex gap-6">
-          <Skeleton className="w-56 h-56 rounded-2xl flex-shrink-0" />
-          <div className="flex-1 space-y-3 pt-4">
-            <Skeleton className="h-8 w-3/4" />
-            <Skeleton className="h-5 w-1/2" />
-            <Skeleton className="h-4 w-1/3" />
-            <Skeleton className="h-10 w-40 mt-4" />
-          </div>
+      <div aria-hidden className="page">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-10">
+          <Skeleton className="aspect-square w-44 flex-shrink-0 rounded-2xl sm:w-72" />
+          <div className="flex-1 space-y-4"><Skeleton className="h-20 w-full max-w-xl" /><Skeleton className="h-6 w-1/2" /></div>
         </div>
-        {Array.from({ length: 5 }).map((_, i) => <TrackRowSkeleton key={i} />)}
+        <Skeleton className="mt-8 h-28 w-full sm:h-36" />
       </div>
     );
   }
 
   if (error || !data?.data) {
-    return <ErrorState message="Mix introuvable ou indisponible" onRetry={() => refetch()} />;
+    return (
+      <div className="page">
+        <ErrorState
+          title={tr("Mix introuvable", "Mix not found")}
+          message={tr("Il a peut-être été retiré, ou le lien est incomplet.", "It may have been removed, or the link is incomplete.")}
+          onRetry={() => refetch()}
+        />
+      </div>
+    );
   }
 
   const mix = data.data;
@@ -86,160 +84,136 @@ export default function MixDetailPage() {
   // Lien partagé à un moment précis (?t=750 ou ?t=12:30), ignoré s'il dépasse la fin du mix
   const requestedStart = parseTimeParam(searchParams.get("t"));
   const sharedStart = requestedStart && (!mix.durationSec || requestedStart < mix.durationSec) ? requestedStart : null;
+  const totalSec = (isCurrentMix && duration) || mix.durationSec || 0;
 
-  const handlePlay = () => {
-    if (!mix.audioUrl) { toast.error(tr("L'audio de ce mix n'est pas encore disponible", "This mix's audio isn't available yet")); return; }
-    const pt: PlayerTrack = {
-      id: mix.id, slug: mix.slug, title: mix.title, audioUrl: mix.audioUrl,
-      coverUrl: mix.coverUrl, durationSec: mix.durationSec, artist: mix.artist, type: "mix",
-    };
-    if (isCurrentMix) togglePlay();
-    else play(pt, undefined, sharedStart ?? undefined);
+  const startAt = (sec?: number) => {
+    const playerTrack = mixToPlayerTrack(mix);
+    if (!playerTrack) {
+      toast.error(tr("L'audio de ce mix n'est pas encore disponible", "This mix's audio isn't available yet"));
+      return;
+    }
+    play(playerTrack, undefined, sec);
+  };
+  const handlePlay = () => (isCurrentMix ? togglePlay() : startAt(sharedStart ?? undefined));
+  const handleSeek = (sec: number) => {
+    if (!isCurrentMix) return startAt(sec);
+    seek(sec);
+    if (!isPlaying) resume();
+  };
+  const handleLike = () => {
+    if (!user) toast.error(tr("Connectez-vous pour aimer ce mix", "Log in to like this mix"));
+    else if (!likePending) toggleLike(mix.id);
   };
 
+  const facts = [
+    genreLabel(mix.genre, language),
+    MIX_TYPE_LABELS[mix.mixType] ?? mix.mixType,
+    mix.durationSec ? formatDuration(mix.durationSec) : null,
+  ].filter(Boolean).join(", ");
+  const counts = [
+    playsLabel(mix.playCount, language),
+    `${formatCount(mix.likeCount)} ${tr("j'aime", "likes")}`,
+    mix.publishedAt ? timeAgo(mix.publishedAt, language) : null,
+  ].filter(Boolean).join(", ");
+
   return (
-    <div className="px-4 lg:px-8 py-6 max-w-5xl mx-auto">
-      {/* Mix header */}
-      <div className="flex flex-col sm:flex-row gap-6 mb-8">
-        {/* Cover */}
-        <div className="relative w-48 h-48 sm:w-56 sm:h-56 rounded-2xl overflow-hidden flex-shrink-0 bg-zinc-900 self-center sm:self-start shadow-2xl shadow-black/50">
+    <div className="page">
+      <header className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-10">
+        <div className="relative aspect-square w-44 flex-shrink-0 overflow-hidden rounded-2xl bg-surface-2 sm:w-60 lg:w-72">
           {mix.coverUrl && !coverErr ? (
-            <Image src={mix.coverUrl} alt={mix.title} fill className="object-cover" sizes="224px" priority onError={() => setCoverErr(true)} />
+            <Image src={mix.coverUrl} alt="" fill priority sizes="(max-width: 640px) 176px, 288px" className="object-cover" onError={() => setCoverErr(true)} />
           ) : (
-            <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-purple-900/50 to-pink-900/50">
-              <Music2 className="h-16 w-16 text-purple-400/50" />
-            </div>
+            <span className="flex h-full w-full items-center justify-center"><Music className="h-14 w-14 text-subtle" /></span>
           )}
         </div>
-
-        {/* Info */}
-        <div className="flex flex-col justify-end flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-xs px-2.5 py-0.5 rounded-full bg-white/[0.06] text-zinc-400 border border-white/[0.08]">
-              {MIX_TYPE_LABELS[mix.mixType] ?? mix.mixType}
-            </span>
-            <span className="text-xs text-zinc-500">{genreLabel(mix.genre, language)}</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2 leading-tight">{mix.title}</h1>
-          <Link href={`/artists/${mix.artist.slug}`} className="text-base text-zinc-400 hover:text-white transition-colors mb-3 font-medium">
-            {mix.artist.stageName}
-          </Link>
-
-          {/* Stats */}
-          <div className="flex items-center gap-4 text-sm text-zinc-500 mb-5">
-            <span className="flex items-center gap-1"><Eye className="h-4 w-4" />{formatCount(mix.playCount)}</span>
-            <span className="flex items-center gap-1"><Heart className="h-4 w-4" />{formatCount(mix.likeCount)}</span>
-            {mix.durationSec && <span className="flex items-center gap-1"><Clock className="h-4 w-4" />{formatDuration(mix.durationSec)}</span>}
-            {mix.publishedAt && <span>{timeAgo(mix.publishedAt, language)}</span>}
-          </div>
-
-          {/* Actions */}
-          <div className="flex items-center gap-3 flex-wrap">
-            <Button onClick={handlePlay} size="lg" className="gap-2" disabled={!mix.audioUrl}>
-              {isCurrentMix && isPlaying ? (
-                <><Pause className="h-5 w-5" />{tr("Pause", "Pause")}</>
-              ) : !isCurrentMix && sharedStart ? (
-                <><Play className="h-5 w-5" />{tr(`Écouter à partir de ${timestamp(sharedStart)}`, `Play from ${timestamp(sharedStart)}`)}</>
-              ) : (
-                <><Play className="h-5 w-5" />{tr("Écouter", "Play")}</>
-              )}
-            </Button>
-            <Button
-              variant="secondary"
-              size="icon"
-              onClick={() => { if (!user) { toast.error(tr("Connectez-vous", "Please log in")); return; } if (!likePending) toggleLike(mix.id); }}
-              aria-label={tr("J'aime", "Like")}
-              className={liked ? "text-pink-500 border-pink-500/30" : ""}
-            >
-              <Heart className={cn("h-5 w-5", liked && "fill-current text-pink-500")} />
-            </Button>
-            <Button
-              variant="secondary"
-              size="icon"
-              onClick={() =>
-                openAddToPlaylist({
-                  id: mix.id,
-                  type: "mix",
-                  title: mix.title,
-                  coverUrl: mix.coverUrl,
-                  artistName: mix.artist.stageName,
-                })
-              }
-              aria-label={tr("Ajouter à une playlist", "Add to a playlist")}
-              title={tr("Ajouter à une playlist", "Add to a playlist")}
-            >
-              <ListPlus className="h-5 w-5" />
-            </Button>
-            <Button variant="secondary" size="icon" onClick={() => setShareOpen(true)} aria-label={tr("Partager", "Share")}>
-              <Share2 className="h-5 w-5" />
-            </Button>
-            <ReportButton targetType="MIX" targetId={mix.id} targetLabel={mix.title} ownerId={mix.artist.userId} />
-          </div>
-        </div>
-      </div>
-
-      {/* Description */}
-      {mix.description && (
-        <p className="text-sm text-zinc-400 mb-6 leading-relaxed">{mix.description}</p>
-      )}
-
-      {/* Tags */}
-      {mix.tags.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-6">
-          {mix.tags.map((tag) => (
-            <Link key={tag} href={`/explore?q=${tag}`} className="text-xs px-3 py-1 rounded-full bg-white/[0.06] text-zinc-400 hover:text-white hover:bg-white/[0.10] transition-colors">
-              #{tag}
+        <div className="min-w-0 flex-1">
+          <h1 className="type-poster break-words text-5xl text-white sm:text-7xl lg:text-8xl">{mix.title}</h1>
+          <p className="mt-4 text-lg">
+            <Link href={`/artists/${mix.artist.slug}`} className="font-semibold text-white underline-offset-4 hover:underline">
+              {mix.artist.stageName}
             </Link>
-          ))}
+          </p>
+          <p className="mt-1 text-sm text-zinc-200 tabular-nums sm:text-base">{facts}</p>
+          <p className="text-sm text-muted tabular-nums">{counts}</p>
         </div>
-      )}
+      </header>
 
-      {/* Tabs */}
-      <div className="flex gap-1 mb-4 border-b border-white/[0.06] pb-1">
-        {[
-          { id: "tracklist" as const, label: `Tracklist (${mix.tracklist.length})` },
-          { id: "comments" as const, label: `Commentaires (${mix.commentCount})` },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              "px-4 py-2 text-sm font-medium rounded-t-lg transition-colors",
-              activeTab === tab.id ? "text-white border-b-2 border-purple-500" : "text-zinc-500 hover:text-zinc-300"
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Tracklist */}
-      {activeTab === "tracklist" && (
-        <div className="mb-8">
-          <MixTracklist mix={mix} />
-        </div>
-      )}
-
-      {shareOpen && (
-        <ShareMixDialog
-          mix={mix}
-          defaultSec={isCurrentMix ? currentTime : sharedStart}
-          onClose={() => setShareOpen(false)}
+      {mix.waveform?.length > 0 && totalSec > 0 && (
+        <Waveform
+          values={mix.waveform}
+          currentTime={isCurrentMix ? currentTime : 0}
+          duration={totalSec}
+          onSeek={handleSeek}
+          idle={!isCurrentMix}
+          pitch={7}
+          className="mt-8 h-24 w-full sm:h-32"
         />
       )}
 
-      {/* Comments */}
-      {activeTab === "comments" && (
-        <div className="mb-8">
-          <MixCommentsThread mix={mix} />
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <Button onClick={handlePlay} size="lg" className="max-sm:w-full" disabled={!mix.audioUrl}>
+          {isCurrentMix && isPlaying ? <Pause className="h-5 w-5 fill-current" /> : <Play className="h-5 w-5 fill-current" />}
+          {isCurrentMix && isPlaying
+            ? tr("Mettre en pause", "Pause")
+            : !isCurrentMix && sharedStart
+              ? tr(`Écouter à partir de ${timestamp(sharedStart)}`, `Play from ${timestamp(sharedStart)}`)
+              : tr("Écouter", "Play")}
+        </Button>
+        <Button variant="secondary" size="icon" onClick={handleLike} aria-pressed={liked} aria-label={tr("J'aime", "Like")} className={cn(liked && "text-brand-2")}>
+          <Heart className={cn("h-5 w-5", liked && "fill-current")} />
+        </Button>
+        <Button
+          variant="secondary"
+          size="icon"
+          onClick={() => openAddToPlaylist({ id: mix.id, type: "mix", title: mix.title, coverUrl: mix.coverUrl, artistName: mix.artist.stageName })}
+          aria-label={tr("Ajouter à une playlist", "Add to a playlist")}
+          title={tr("Ajouter à une playlist", "Add to a playlist")}
+        >
+          <ListPlus className="h-5 w-5" />
+        </Button>
+        <Button variant="secondary" size="icon" onClick={() => setShareOpen(true)} aria-label={tr("Partager", "Share")} title={tr("Partager", "Share")}>
+          <Share2 className="h-5 w-5" />
+        </Button>
+        <ReportButton targetType="MIX" targetId={mix.id} targetLabel={mix.title} ownerId={mix.artist.userId} />
+      </div>
+
+      {(mix.description || mix.tags.length > 0) && (
+        <div className="mt-8 space-y-3">
+          {mix.description && <p className="max-w-[68ch] whitespace-pre-line leading-relaxed text-zinc-200">{mix.description}</p>}
+          {mix.tags.length > 0 && (
+            <ul className="flex flex-wrap gap-x-4">
+              {mix.tags.map((tag) => (
+                <li key={tag}>
+                  <Link href={`/explore?q=${encodeURIComponent(tag)}`} className="inline-block py-1.5 text-sm text-muted underline-offset-4 hover:text-white hover:underline">#{tag}</Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
-      {/* Similar mixes */}
+      <Tabs
+        label={tr("Détails du mix", "Mix details")}
+        className="mb-6 mt-10"
+        active={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { id: "tracklist", label: "Tracklist", count: mix.tracklist.length },
+          { id: "comments", label: tr("Commentaires", "Comments"), count: mix.commentCount },
+        ]}
+      />
+      <div className="max-w-4xl">
+        {activeTab === "tracklist" ? <MixTracklist mix={mix} /> : <MixCommentsThread mix={mix} />}
+      </div>
+
+      {shareOpen && (
+        <ShareMixDialog mix={mix} defaultSec={isCurrentMix ? currentTime : sharedStart} onClose={() => setShareOpen(false)} />
+      )}
+
       {(similarData?.data?.length ?? 0) > 0 && (
-        <section className="mt-8">
-          <h2 className="text-base font-semibold text-white mb-4">{tr("Mixes similaires", "Similar mixes")}</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+        <section className="mt-20">
+          <SectionHeader title={tr("À écouter ensuite", "Listen next")} />
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
             {similarData!.data.map((m) => <MixCard key={m.id} mix={m} />)}
           </div>
         </section>

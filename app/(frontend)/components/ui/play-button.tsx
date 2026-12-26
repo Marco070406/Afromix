@@ -38,7 +38,7 @@ export function PlayButton({
       aria-label={ariaLabel ?? (isPlaying ? "Mettre en pause" : "Lire")}
       className={cn(
         "rounded-full flex items-center justify-center",
-        "bg-white text-black hover:scale-105 active:scale-95",
+        "bg-white text-black hover:scale-[1.03] active:scale-[0.97]",
         "transition-transform duration-150 shadow-lg shadow-black/30",
         "focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
         sizeClasses[size],

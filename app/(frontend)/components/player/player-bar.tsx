@@ -13,7 +13,6 @@ import {
   Shuffle,
   Repeat1,
   Heart,
-  ChevronUp,
   Maximize2,
   Share2,
   ListMusic,
@@ -21,7 +20,7 @@ import {
   X,
   Music,
 } from "lucide-react";
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { usePlayer } from "@/app/(frontend)/providers/player-provider";
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
@@ -29,6 +28,7 @@ import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { FullscreenPlayer } from "@/app/(frontend)/components/player/fullscreen-player";
 import { QueueDrawer } from "@/app/(frontend)/components/player/queue-drawer";
 import { ShareMixDialog } from "@/app/(frontend)/components/share/share-mix-dialog";
+import { ProgressSlider } from "@/app/(frontend)/components/player/progress-slider";
 import { Waveform, useTrackWaveform } from "@/app/(frontend)/components/player/waveform";
 import { formatDuration } from "@/app/(frontend)/lib/utils";
 import { cn } from "@/app/(frontend)/lib/utils";
@@ -56,11 +56,8 @@ export function PlayerBar() {
   const [isQueueOpen, setIsQueueOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const waveform = useTrackWaveform(track);
-  const [hoverTime, setHoverTime] = useState<number | null>(null);
-  const [hoverX, setHoverX] = useState(0);
   const [desktopCoverErr, setDesktopCoverErr] = useState(false);
   const [mobileCoverErr, setMobileCoverErr] = useState(false);
-  const progressBarRef = useRef<HTMLDivElement>(null);
 
   const liked = isLiked(track?.id ?? "");
 
@@ -101,8 +98,11 @@ export function PlayerBar() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Skip when focus is inside a text input or modal
-      const tag = (document.activeElement as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (!track || e.ctrlKey || e.metaKey || e.altKey) return;
+      const focused = document.activeElement;
+      if (focused?.closest("input, textarea, select, [contenteditable='true'], [role='menu'], [role='listbox']")) return;
+      // Espace active déjà le bouton ou le lien qui a le focus
+      if (e.key === " " && focused?.closest("button, a, [role='button']")) return;
 
       switch (e.key) {
         case " ":
@@ -153,72 +153,39 @@ export function PlayerBar() {
 
   if (!track) return null;
 
-  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
-
-  const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const pct = (e.clientX - rect.left) / rect.width;
-    seek(pct * duration);
-  };
-
-  const handleProgressHover = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const pct = (e.clientX - rect.left) / rect.width;
-    setHoverTime(Math.max(0, pct * duration));
-    setHoverX(e.clientX - rect.left);
-  };
+  const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
 
   return (
     <>
-      {/* ── Desktop player (h-22, 3 columns) ── */}
-      <div className="hidden lg:block fixed bottom-0 left-0 right-0 z-40 h-22 bg-bg/95 backdrop-blur-2xl border-t border-line">
-        {/* Progress bar (clickable + tooltip) */}
-        <div
-          ref={progressBarRef}
-          className="absolute top-0 left-0 right-0 h-1 bg-white/[0.08] cursor-pointer group hover:h-1.5 transition-all"
-          onClick={handleProgressClick}
-          onMouseMove={handleProgressHover}
-          onMouseLeave={() => setHoverTime(null)}
-        >
-          <div
-            className="h-full bg-brand-gradient relative transition-all"
-            style={{ width: `${progress}%` }}
-          >
-            <div className="absolute right-0 top-1/2 -translate-y-1/2 h-3.5 w-3.5 rounded-full bg-white opacity-0 group-hover:opacity-100 transition-opacity shadow-lg" />
-          </div>
-          {/* Hover time tooltip */}
-          {hoverTime !== null && (
-            <div
-              className="absolute -top-8 -translate-x-1/2 px-2 py-1 rounded-md bg-zinc-800 text-xs text-white shadow-lg pointer-events-none"
-              style={{ left: `${hoverX}px` }}
-            >
-              {formatDuration(hoverTime)}
-            </div>
-          )}
-        </div>
-
+      {/* ── Lecteur ordinateur : titre, commandes, options ── */}
+      <section
+        aria-label={tr("Lecteur", "Player")}
+        className="hidden lg:block fixed bottom-0 left-0 right-0 z-40 h-22 bg-surface border-t border-line animate-slide-up"
+      >
         <div className="h-full flex items-center justify-between gap-4 px-6">
           {/* Left Column: Track info */}
           <div className="flex items-center gap-3 w-[300px] min-w-0">
-            <div
+            <button
+              type="button"
               onClick={() => setIsFullscreen(true)}
-              className="relative h-13 w-13 rounded-xl overflow-hidden flex-shrink-0 bg-zinc-800 cursor-pointer group shadow-md"
+              aria-label={t("player.fullscreen")}
+              className="relative h-14 w-14 rounded-xl overflow-hidden flex-shrink-0 bg-surface-3 group"
             >
               {track.coverUrl && !desktopCoverErr ? (
-                <Image src={track.coverUrl} alt={track.title} fill className="object-cover group-hover:scale-105 transition-transform" sizes="52px" onError={() => setDesktopCoverErr(true)} />
+                <Image src={track.coverUrl} alt={track.title} fill className="object-cover group-hover:scale-[1.03] transition-transform" sizes="52px" onError={() => setDesktopCoverErr(true)} />
               ) : (
-                <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-purple-900/50 to-pink-900/50">
+                <div className="h-full w-full flex items-center justify-center bg-surface-3">
                   <Music className="h-6 w-6 text-purple-300" />
                 </div>
               )}
-              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity flex items-center justify-center text-white">
                 <Maximize2 className="h-4 w-4" />
               </div>
-            </div>
+            </button>
             <div className="min-w-0">
               <Link
                 href={`/mixes/${track.slug}`}
-                className="text-sm font-bold text-white truncate block hover:text-purple-400 transition-colors"
+                className="text-sm font-semibold text-white truncate block hover:underline underline-offset-2"
               >
                 {track.title}
               </Link>
@@ -235,8 +202,8 @@ export function PlayerBar() {
               onClick={handleLike}
               disabled={likePending}
               className={cn(
-                "ml-1 p-1.5 rounded-full hover:bg-white/[0.06] flex-shrink-0 transition-colors",
-                liked ? "text-pink-500" : "text-zinc-500 hover:text-pink-400"
+                "ml-1 p-2 rounded-full hover:bg-white/[0.06] flex-shrink-0 transition-colors",
+                liked ? "text-pink-500" : "text-subtle hover:text-pink-400"
               )}
               aria-label={liked ? tr("Retirer le like", "Unlike") : tr("J'aime", "Like")}
             >
@@ -244,7 +211,7 @@ export function PlayerBar() {
             </button>
             <button
               onClick={handleAddToPlaylist}
-              className="p-1.5 rounded-full hover:bg-white/[0.06] flex-shrink-0 text-zinc-500 hover:text-purple-400 transition-colors"
+              className="p-2 rounded-full hover:bg-white/[0.06] flex-shrink-0 text-subtle hover:text-purple-400 transition-colors"
               title={tr("Ajouter à une playlist", "Add to a playlist")}
               aria-label={tr("Ajouter à une playlist", "Add to a playlist")}
             >
@@ -253,24 +220,24 @@ export function PlayerBar() {
           </div>
 
           {/* Center Column: Controls */}
-          <div className="flex-1 flex flex-col items-center gap-1.5 max-w-lg">
+          <div className="flex-1 flex flex-col items-center gap-1 max-w-2xl">
             <div className="flex items-center gap-4">
               <button
                 onClick={toggleShuffle}
-                className={cn("p-1.5 rounded-full hover:bg-white/[0.06] transition-colors", isShuffled ? "text-purple-400" : "text-zinc-400 hover:text-white")}
+                className={cn("p-2 rounded-full hover:bg-white/[0.06] transition-colors", isShuffled ? "text-purple-400" : "text-zinc-400 hover:text-white")}
                 aria-label={tr("Lecture aléatoire", "Shuffle")}
               >
                 <Shuffle className="h-4 w-4" />
               </button>
 
-              <button onClick={prev} className="p-1 text-zinc-400 hover:text-white hover:scale-105 transition-all" aria-label={tr("Précédent", "Previous")}>
+              <button onClick={prev} className="p-2 text-zinc-300 hover:text-white active:scale-90 transition" aria-label={tr("Précédent", "Previous")}>
                 <SkipBack className="h-5 w-5" />
               </button>
 
               <button
                 onClick={togglePlay}
                 disabled={isLoading}
-                className="h-11 w-11 rounded-full bg-white hover:bg-zinc-100 flex items-center justify-center text-black hover:scale-105 active:scale-95 transition-all shadow-lg disabled:opacity-50"
+                className="h-10 w-10 rounded-full bg-brand-gradient flex items-center justify-center text-white hover:scale-[1.06] active:scale-[0.94] disabled:opacity-50"
                 aria-label={isPlaying ? tr("Pause", "Pause") : tr("Lecture", "Play")}
               >
                 {isLoading ? (
@@ -285,13 +252,13 @@ export function PlayerBar() {
                 )}
               </button>
 
-              <button onClick={next} className="p-1 text-zinc-400 hover:text-white hover:scale-105 transition-all" aria-label={tr("Suivant", "Next")}>
+              <button onClick={next} className="p-2 text-zinc-300 hover:text-white active:scale-90 transition" aria-label={tr("Suivant", "Next")}>
                 <SkipForward className="h-5 w-5" />
               </button>
 
               <button
                 onClick={cycleRepeat}
-                className={cn("p-1.5 rounded-full hover:bg-white/[0.06] transition-colors", repeatMode !== "none" ? "text-purple-400" : "text-zinc-400 hover:text-white")}
+                className={cn("p-2 rounded-full hover:bg-white/[0.06] transition-colors", repeatMode !== "none" ? "text-purple-400" : "text-zinc-400 hover:text-white")}
                 aria-label={tr("Répétition", "Repeat")}
               >
                 {repeatMode === "one" ? <Repeat1 className="h-4 w-4" /> : <Repeat className="h-4 w-4" />}
@@ -300,34 +267,30 @@ export function PlayerBar() {
 
             {/* Temps, avec la forme d'onde du mix quand elle existe */}
             {waveform.length > 0 && duration > 0 ? (
-              <div className="w-full flex items-center gap-3 text-[11px] font-medium text-zinc-400 tabular-nums">
+              <div className="w-full flex items-center gap-3 text-xs font-medium text-zinc-400 tabular-nums">
                 <span className="w-10 text-right">{formatDuration(currentTime)}</span>
-                <Waveform values={waveform} currentTime={currentTime} duration={duration} onSeek={seek} bars={110} className="flex-1 h-7" />
+                <Waveform values={waveform} currentTime={currentTime} duration={duration} onSeek={seek} className="flex-1 h-7" />
                 <span className="w-10">{formatDuration(duration)}</span>
               </div>
             ) : (
-              <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-400">
-                <span>{formatDuration(currentTime)}</span>
-                <span>/</span>
-                <span>{formatDuration(track.durationSec ?? duration)}</span>
+              <div className="w-full flex items-center gap-3 text-xs font-medium text-zinc-400 tabular-nums">
+                <span className="w-10 text-right">{formatDuration(currentTime)}</span>
+                <ProgressSlider currentTime={currentTime} duration={duration} onSeek={seek} className="flex-1" />
+                <span className="w-10">{formatDuration(track.durationSec ?? duration)}</span>
               </div>
             )}
           </div>
 
-          {/* Right Column: HQ, Queue, Share, Volume, Fullscreen */}
-          <div className="flex items-center gap-3 w-[300px] justify-end">
-            {/* HQ Badge */}
-            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-purple-500/15 border border-purple-500/30 text-purple-300 tracking-wider">
-              HQ
-            </span>
-
+          {/* Right Column: Queue, Share, Volume, Fullscreen */}
+          <div className="flex items-center gap-1 w-[300px] justify-end">
             {/* Queue Toggle button */}
             <button
               onClick={() => setIsQueueOpen((prev) => !prev)}
+              aria-expanded={isQueueOpen}
               className={cn(
-                "transition-colors p-1.5 rounded-lg",
+                "transition-colors p-2 rounded-full",
                 isQueueOpen
-                  ? "text-purple-400 bg-purple-600/20 border border-purple-500/30"
+                  ? "text-purple-300 bg-purple-500/15"
                   : "text-zinc-400 hover:text-white hover:bg-white/[0.06]"
               )}
               title={`${t("player.queue")} [Q]`}
@@ -339,7 +302,7 @@ export function PlayerBar() {
             {/* Share button */}
             <button
               onClick={handleShare}
-              className="text-zinc-400 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/[0.06]"
+              className="text-zinc-400 hover:text-white transition-colors p-2 rounded-full hover:bg-white/[0.06]"
               title={t("player.share")}
               aria-label={t("btn.share")}
             >
@@ -348,7 +311,12 @@ export function PlayerBar() {
 
             {/* Volume */}
             <div className="flex items-center gap-1.5">
-              <button onClick={toggleMute} className="text-zinc-400 hover:text-white transition-colors p-1">
+              <button
+                onClick={toggleMute}
+                aria-pressed={isMuted}
+                aria-label={isMuted || volume === 0 ? tr("Rétablir le son", "Unmute") : tr("Couper le son", "Mute")}
+                className="text-zinc-400 hover:text-white p-2 rounded-full hover:bg-white/[0.06]"
+              >
                 {isMuted || volume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
               </button>
               <input
@@ -366,7 +334,7 @@ export function PlayerBar() {
             {/* Fullscreen Button */}
             <button
               onClick={() => setIsFullscreen(true)}
-              className="text-zinc-400 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/[0.06]"
+              className="text-zinc-400 hover:text-white transition-colors p-2 rounded-full hover:bg-white/[0.06]"
               title={t("player.fullscreen")}
               aria-label={t("player.fullscreen")}
             >
@@ -376,7 +344,7 @@ export function PlayerBar() {
             {/* Close / Dismiss Player */}
             <button
               onClick={clearQueue}
-              className="text-zinc-500 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/[0.08]"
+              className="text-subtle hover:text-white transition-colors p-2 rounded-full hover:bg-white/[0.08]"
               title={tr("Fermer le lecteur", "Close player")}
               aria-label={tr("Fermer le lecteur", "Close player")}
             >
@@ -384,55 +352,46 @@ export function PlayerBar() {
             </button>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* ── Mobile player (mini) ── */}
-      <div className="lg:hidden fixed bottom-[var(--bottom-nav-h)] left-0 right-0 z-40">
-        {/* Mobile progress bar */}
-        <div
-          className="h-0.5 bg-white/[0.08] cursor-pointer"
-          onClick={handleProgressClick}
-        >
-          <div
-            className="h-full bg-brand-gradient"
-            style={{ width: `${progress}%` }}
-          />
+      {/* ── Mini-lecteur du téléphone ── */}
+      <section
+        aria-label={tr("Lecteur", "Player")}
+        className="lg:hidden fixed bottom-[var(--bottom-nav-h)] left-0 right-0 z-30 bg-surface animate-slide-up"
+      >
+        <div aria-hidden className="h-0.5 bg-white/[0.12]">
+          <div className="h-full origin-left bg-brand-gradient" style={{ transform: `scaleX(${progress})` }} />
         </div>
 
-        <div className="flex items-center gap-3 h-16 bg-surface/95 backdrop-blur-xl border-t border-line px-3">
-          {/* Cover & Info (click to open fullscreen) */}
-          <div
+        <div className="flex h-16 items-center gap-2 px-3">
+          <button
+            type="button"
             onClick={() => setIsFullscreen(true)}
-            className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer active:opacity-80"
+            aria-label={tr(`Ouvrir le lecteur : ${track.title}`, `Open player: ${track.title}`)}
+            className="flex min-w-0 flex-1 items-center gap-3 text-left active:opacity-80"
           >
-            <div className="relative h-10 w-10 rounded-lg overflow-hidden flex-shrink-0 bg-zinc-800">
+            <span className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-xl bg-surface-3">
               {track.coverUrl && !mobileCoverErr ? (
-                <Image src={track.coverUrl} alt={track.title} fill className="object-cover" sizes="40px" onError={() => setMobileCoverErr(true)} />
+                <Image src={track.coverUrl} alt="" fill className="object-cover" sizes="44px" onError={() => setMobileCoverErr(true)} />
               ) : (
-                <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-purple-900/50 to-pink-900/50">
-                  <Music className="h-5 w-5 text-purple-300" />
-                </div>
+                <span className="flex h-full w-full items-center justify-center"><Music className="h-5 w-5 text-subtle" /></span>
               )}
-            </div>
-
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-white truncate">{track.title}</p>
-              {track.artist && (
-                <p className="text-xs text-zinc-500 truncate">{track.artist.stageName}</p>
-              )}
-            </div>
-
-            <ChevronUp className="h-4 w-4 text-zinc-500 flex-shrink-0" />
-          </div>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-white">{track.title}</span>
+              {track.artist && <span className="block truncate text-xs text-muted">{track.artist.stageName}</span>}
+            </span>
+          </button>
 
           {/* Mobile controls */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center">
             <button
               onClick={handleLike}
               className={cn(
-                "h-9 w-9 flex items-center justify-center rounded-full transition-colors",
-                liked ? "text-pink-500" : "text-zinc-500"
+                "h-10 w-10 flex items-center justify-center rounded-full transition-colors",
+                liked ? "text-pink-500" : "text-subtle"
               )}
+              aria-pressed={liked}
               aria-label={tr("J'aime", "Like")}
             >
               <Heart className={cn("h-4 w-4", liked && "fill-current")} />
@@ -441,7 +400,7 @@ export function PlayerBar() {
             <button
               onClick={togglePlay}
               disabled={isLoading}
-              className="h-9 w-9 rounded-full bg-white flex items-center justify-center text-black disabled:opacity-50"
+              className="h-10 w-10 rounded-full bg-brand-gradient flex items-center justify-center text-white active:scale-[0.94] disabled:opacity-50"
               aria-label={isPlaying ? tr("Pause", "Pause") : tr("Lecture", "Play")}
             >
               {isLoading ? (
@@ -456,20 +415,20 @@ export function PlayerBar() {
               )}
             </button>
 
-            <button onClick={next} className="h-9 w-9 flex items-center justify-center text-zinc-400" aria-label={tr("Suivant", "Next")}>
+            <button onClick={next} className="h-10 w-10 flex items-center justify-center text-zinc-400" aria-label={tr("Suivant", "Next")}>
               <SkipForward className="h-4 w-4" />
             </button>
 
             <button
               onClick={clearQueue}
-              className="h-9 w-9 flex items-center justify-center text-zinc-500 hover:text-white"
+              className="h-10 w-10 flex items-center justify-center text-subtle hover:text-white"
               aria-label={tr("Fermer le lecteur", "Close player")}
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* ── Fullscreen modal ── */}
       <FullscreenPlayer
