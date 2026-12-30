@@ -48,10 +48,13 @@ function DashboardContent() {
       <PageHeader
         title={t("dashboard.title")}
         actions={
-          <Link href="/upload" className={buttonVariants()}>
-            <Upload className="h-4 w-4" />
-            {tr("Publier un mix", "Publish a mix")}
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/dashboard/mixes" className={buttonVariants({ variant: "secondary" })}>{t("nav.myMixes")}</Link>
+            <Link href="/upload" className={buttonVariants()}>
+              <Upload className="h-4 w-4" />
+              {tr("Publier un mix", "Publish a mix")}
+            </Link>
+          </div>
         }
       />
       <PeriodPicker value={period} onChange={setPeriod} />

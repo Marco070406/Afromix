@@ -18,11 +18,15 @@ type CoverMode = "upload" | "generate";
 interface StepCoverProps {
   draft: MixDraft;
   artistName: string;
-  onBack: () => void;
+  /** Pochette actuelle, affichée tant qu'aucune image n'est choisie */
+  currentUrl?: string | null;
+  onBack?: () => void;
+  /** Absent quand la pochette n'est pas une étape de l'envoi */
+  onSkip?: () => void;
   onNext: () => void;
 }
 
-export function StepCover({ draft, artistName, onBack, onNext }: StepCoverProps) {
+export function StepCover({ draft, artistName, currentUrl, onBack, onSkip, onNext }: StepCoverProps) {
   const { language, tr } = useI18n();
   const [mode, setMode] = useState<CoverMode>("upload");
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
@@ -35,6 +39,8 @@ export function StepCover({ draft, artistName, onBack, onNext }: StepCoverProps)
     if (mode !== "generate" || !canvasRef.current) return;
     void drawCover(canvasRef.current, preset, { title, artist: artistName, genre: genreLabel(genre, language) });
   }, [mode, preset, title, genre, artistName, language]);
+
+  const previewUrl = image?.url ?? currentUrl;
 
   const pickImage = (file: File) => {
     if (image) URL.revokeObjectURL(image.url);
@@ -80,10 +86,10 @@ export function StepCover({ draft, artistName, onBack, onNext }: StepCoverProps)
           hint={tr("JPEG, PNG ou WebP, 1400 × 1400 pixels conseillés", "JPEG, PNG or WebP, 1400 × 1400 pixels recommended")}
           buttonLabel={image ? tr("Changer d'image", "Change image") : tr("Choisir une image", "Choose an image")}
           onFile={pickImage}
-          preview={image && (
+          preview={previewUrl && (
             // Aperçu local (URL blob) : next/image n'apporte rien ici
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={image.url} alt="" className="h-40 w-40 flex-shrink-0 rounded-xl object-cover" />
+            <img src={previewUrl} alt="" className="h-40 w-40 flex-shrink-0 rounded-xl object-cover" />
           )}
         />
       ) : (
@@ -108,7 +114,7 @@ export function StepCover({ draft, artistName, onBack, onNext }: StepCoverProps)
         </div>
       )}
       <StepFooter onBack={onBack}>
-        <Button variant="secondary" disabled={saving} onClick={onNext}>{tr("Passer cette étape", "Skip this step")}</Button>
+        {onSkip && <Button variant="secondary" disabled={saving} onClick={onSkip}>{tr("Passer cette étape", "Skip this step")}</Button>}
         <Button onClick={save} disabled={mode === "upload" && !image} isLoading={saving}>{tr("Enregistrer la pochette", "Save artwork")}</Button>
       </StepFooter>
     </div>

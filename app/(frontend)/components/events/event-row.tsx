@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowUpRight, Loader2, Trash2 } from "lucide-react";
+import { isPastEvent } from "@/lib/event-time";
 import type { EventItem } from "@/types/api";
 import { EventPoster, EventStatusBadge } from "@/app/(frontend)/components/events/event-info";
 import { eventDateParts, eventPlace } from "@/app/(frontend)/lib/event-format";
@@ -60,7 +61,7 @@ export function EventRow({ event, canModerate, canDelete, isDeleting, onOpen, on
             {tr("Modérer", "Review")}
           </button>
         )}
-        {event.ticketUrl && (
+        {event.ticketUrl && !isPastEvent(event) && (
           <a
             href={event.ticketUrl}
             target="_blank"

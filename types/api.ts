@@ -102,6 +102,29 @@ export interface MixSummary {
   artist: ArtistSummary;
 }
 
+/** Mix vu par son DJ, dans « Mes mixes » */
+export interface OwnMix {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  coverUrl: string | null;
+  genre: string;
+  mixType: string;
+  tags: string[];
+  status: string;
+  hasAudio: boolean;
+  playCount: number;
+  publishedAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationPreferences {
+  notifyMixes: boolean;
+  notifyEvents: boolean;
+  notifyComments: boolean;
+}
+
 export interface MixDetail extends MixSummary {
   status: string;
   /** Forme d'onde : 500 valeurs de 0 à 100, vide si elle n'a pas encore été calculée */

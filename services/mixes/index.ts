@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { cacheGet, cacheSet, cacheDel } from "@/lib/redis";
+import { cacheGet, cacheSet, cacheDel, cacheDelPattern } from "@/lib/redis";
 import { activeArtist, activeArtistFrom, artistSelect, matchesSubGenre } from "@/lib/selectors";
 import { notifyFollowersNewMix } from "@/services/notifications";
 import type { CreateMixInput, UpdateMixInput, MixQuery } from "@/lib/validations/mix";
@@ -157,7 +157,7 @@ export async function createMix(
     },
   });
 
-  await cacheDel("mixes:list:*");
+  await cacheDelPattern("mixes:list:*");
 
   // Notifie les followers si le mix est créé directement avec le statut PUBLISHED
   if (mix.status === "PUBLISHED") {
@@ -229,6 +229,7 @@ export async function updateMix(
   });
 
   await cacheDel(`mixes:detail:${mix.slug}`);
+  await cacheDelPattern("mixes:list:*");
 
   // Notifie les followers si le mix vient d'être publié pour la 1ère fois
   if (input.status === "PUBLISHED" && !existing.publishedAt) {
@@ -264,6 +265,7 @@ export async function deleteMix(
   }
   await prisma.mix.delete({ where: { id } });
   await cacheDel(`mixes:detail:${existing.slug}`);
+  await cacheDelPattern("mixes:list:*");
   await deleteUnusedAudio(existing.audioKey);
   await deleteUnusedFiles(existing.coverUrl);
 }

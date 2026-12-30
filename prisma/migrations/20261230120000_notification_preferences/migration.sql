@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "users" ADD COLUMN "notifyMixes" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN "notifyEvents" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN "notifyComments" BOOLEAN NOT NULL DEFAULT true;

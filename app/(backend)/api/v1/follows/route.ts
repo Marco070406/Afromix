@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { ok, created, badRequest, unauthorized, notFound, serverError } from "@/lib/response";
 import { notifyNewFollower } from "@/services/notifications";
 import { z } from "zod";
-import { cacheDel, limitOrNull } from "@/lib/redis";
+import { cacheDel, cacheDelPattern, limitOrNull } from "@/lib/redis";
 
 const followSchema = z.object({
   artistUserId: z.string().min(1).optional(),
@@ -72,7 +72,7 @@ export async function POST(request: Request): Promise<Response> {
       if (targetArtist?.slug) {
         await cacheDel(`artists:detail:${targetArtist.slug}`);
       }
-      await cacheDel("artists:list:*");
+      await cacheDelPattern("artists:list:*");
       return ok({ following: false });
     } else {
       await prisma.$transaction([
@@ -87,7 +87,7 @@ export async function POST(request: Request): Promise<Response> {
       if (targetArtist?.slug) {
         await cacheDel(`artists:detail:${targetArtist.slug}`);
       }
-      await cacheDel("artists:list:*");
+      await cacheDelPattern("artists:list:*");
 
       // Notification (non-bloquant)
       const follower = await prisma.user.findUnique({

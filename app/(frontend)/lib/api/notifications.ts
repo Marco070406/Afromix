@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { NotificationPreferences } from "@/types/api";
 
 export interface Notification {
   id: string;
@@ -20,6 +21,11 @@ export const notificationsApi = {
   markRead: (id: string) => api.patch<{ read: boolean }>(`/notifications/${id}`),
 
   markAllRead: () => api.patch<{ marked: number; message: string }>("/notifications/read-all"),
+
+  preferences: () => api.get<NotificationPreferences>("/notifications/preferences"),
+
+  updatePreferences: (changes: Partial<NotificationPreferences>) =>
+    api.patch<NotificationPreferences>("/notifications/preferences", changes),
 
   delete: (id: string) => api.delete<void>(`/notifications/${id}`),
 };

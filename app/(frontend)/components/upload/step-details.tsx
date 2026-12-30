@@ -41,9 +41,12 @@ export interface MixDraft {
 interface StepDetailsProps {
   draft: MixDraft | null;
   onDone: (draft: MixDraft) => void;
+  /** Textes de la page de modification ; par défaut, ceux de l'envoi */
+  title?: string;
+  submitLabel?: string;
 }
 
-export function StepDetails({ draft, onDone }: StepDetailsProps) {
+export function StepDetails({ draft, onDone, title, submitLabel }: StepDetailsProps) {
   const { language, tr } = useI18n();
   const { register, handleSubmit, control, setValue, formState: { errors, isSubmitting } } = useForm<MixDetails>({
     resolver: zodResolver(makeSchema(tr)),
@@ -71,7 +74,7 @@ export function StepDetails({ draft, onDone }: StepDetailsProps) {
 
   return (
     <form onSubmit={handleSubmit(save)} noValidate>
-      <StepTitle title={tr("Présentez votre mix", "Introduce your mix")} />
+      <StepTitle title={title ?? tr("Présentez votre mix", "Introduce your mix")} />
       <div className="space-y-5">
         <Input label={tr("Titre", "Title")} placeholder="Amapiano Lagos Sunset, vol. 3" error={errors.title?.message} {...register("title")} />
         <Textarea
@@ -97,7 +100,7 @@ export function StepDetails({ draft, onDone }: StepDetailsProps) {
         <Input label={tr("Mots-clés, séparés par des virgules (facultatif)", "Tags, separated by commas (optional)")} placeholder="afrobeats, club, live, accra" error={errors.tags?.message} {...register("tags")} />
       </div>
       <StepFooter>
-        <Button type="submit" isLoading={isSubmitting}>{tr("Continuer vers l'audio", "Continue to audio")}</Button>
+        <Button type="submit" isLoading={isSubmitting}>{submitLabel ?? tr("Continuer vers l'audio", "Continue to audio")}</Button>
       </StepFooter>
     </form>
   );

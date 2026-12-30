@@ -2,6 +2,7 @@ import { limitOrNull } from "@/lib/redis";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { ok, created, badRequest, unauthorized, notFound, serverError } from "@/lib/response";
+import { notifyNewComment } from "@/services/notifications";
 import { z } from "zod";
 import type { NextRequest } from "next/server";
 
@@ -83,7 +84,7 @@ export async function POST(
 
   const mix = await prisma.mix.findFirst({
     where: { OR: [{ id }, { slug: id }] },
-    select: { id: true },
+    select: { id: true, slug: true, title: true, artist: { select: { userId: true } } },
   });
   if (!mix) return notFound("Mix not found");
 
@@ -98,10 +99,10 @@ export async function POST(
   const { content, parentId } = parsed.data;
 
   try {
-    if (parentId) {
-      const parent = await prisma.comment.findUnique({ where: { id: parentId } });
-      if (!parent) return notFound("Parent comment not found");
-    }
+    const parent = parentId
+      ? await prisma.comment.findFirst({ where: { id: parentId, mixId: mix.id }, select: { userId: true } })
+      : null;
+    if (parentId && !parent) return notFound("Parent comment not found");
 
     const comment = await prisma.comment.create({
       data: { userId: session.sub, mixId: mix.id, content, parentId },
@@ -114,6 +115,15 @@ export async function POST(
         data: { commentCount: { increment: 1 } },
       });
     }
+
+    await notifyNewComment({
+      authorId: session.sub,
+      authorName: comment.user.profile?.displayName ?? "Un membre",
+      authorAvatarUrl: comment.user.profile?.avatarUrl ?? null,
+      content,
+      mix: { title: mix.title, slug: mix.slug, ownerUserId: mix.artist.userId },
+      parentAuthorId: parent?.userId,
+    });
 
     return created(serializeComment(comment));
   } catch (err) {

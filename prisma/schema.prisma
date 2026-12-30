@@ -150,6 +150,11 @@ model User {
   updatedAt     DateTime @updatedAt
   deletedAt     DateTime?
 
+  // Notifications choisies dans les réglages
+  notifyMixes    Boolean @default(true)
+  notifyEvents   Boolean @default(true)
+  notifyComments Boolean @default(true)
+
   // Relations
   profile        Profile?
   artistProfile  ArtistProfile?

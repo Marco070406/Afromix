@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { cacheGet, cacheSet, cacheDel } from "@/lib/redis";
+import { cacheGet, cacheSet, cacheDel, cacheDelPattern } from "@/lib/redis";
 import { artistSelect } from "@/services/mixes";
 import type { CreateAlbumInput, UpdateAlbumInput, AlbumQuery } from "@/lib/validations/album";
 import type { AlbumDetail, AlbumSummary, PaginatedResponse } from "@/types/api";
@@ -121,7 +121,7 @@ export async function createAlbum(
     },
   });
 
-  await cacheDel("albums:list:*");
+  await cacheDelPattern("albums:list:*");
   return serializeAlbumDetail(album);
 }
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Home, Compass, TrendingUp, Users, ListMusic,
-  Calendar, Library, BarChart3, Upload, Shield,
+  Calendar, Library, BarChart3, Disc3, Upload, Shield,
   Settings, ChevronLeft, ChevronRight, LineChart, User,
 } from "lucide-react";
 import { useStoredValue } from "@/app/(frontend)/hooks/use-stored-value";
@@ -44,6 +44,7 @@ export function Sidebar() {
 
   const creatorNav: Array<{ href: string; icon: React.ElementType; key: TranslationKey }> = [
     { href: "/dashboard", icon: BarChart3, key: "nav.studio" },
+    { href: "/dashboard/mixes", icon: Disc3, key: "nav.myMixes" },
     { href: "/dashboard/profile", icon: User, key: "nav.djProfile" },
     { href: "/upload", icon: Upload, key: "nav.upload" },
     { href: "/analytics", icon: LineChart, key: "nav.analytics" },

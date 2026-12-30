@@ -1,6 +1,7 @@
 import { cdnUrl, isStorageConfigured, objectExists } from "@/lib/storage";
 import { deleteUnusedFiles } from "@/services/files";
 import { getSession } from "@/lib/auth";
+import { cacheDel, cacheDelPattern } from "@/lib/redis";
 import { prisma } from "@/lib/prisma";
 import { ok, badRequest, unauthorized, forbidden, notFound, serverError } from "@/lib/response";
 import { z } from "zod";
@@ -27,7 +28,7 @@ export async function POST(
 
   const mix = await prisma.mix.findFirst({
     where: { OR: [{ id }, { slug: id }] },
-    select: { id: true, artistId: true, coverUrl: true },
+    select: { id: true, slug: true, artistId: true, coverUrl: true },
   });
 
   if (!mix) return notFound("Mix not found");
@@ -50,6 +51,7 @@ export async function POST(
       where: { id: mix.id },
       data: { coverUrl },
     });
+    await Promise.all([cacheDel(`mixes:detail:${mix.slug}`), cacheDelPattern("mixes:list:*")]);
     if (mix.coverUrl !== coverUrl) await deleteUnusedFiles(mix.coverUrl);
     return ok({ coverUrl });
   } catch (err) {

@@ -15,10 +15,8 @@ export interface CreateEventInput {
 }
 
 export const eventsApi = {
-  list: (params?: { status?: string }) => {
-    const q = params?.status ? `?status=${params.status}` : "";
-    return api.get<EventItem[]>(`/events${q}`);
-  },
+  list: (params: { status?: string; when?: "upcoming" | "past" } = {}) =>
+    api.get<EventItem[]>(`/events?${new URLSearchParams(params)}`),
   getById: (id: string) => api.get<EventItem>(`/events/${id}`),
   create: (data: CreateEventInput) => api.post<EventItem>("/events", data),
   moderate: (id: string, data: { action: "APPROVE" } | { action: "REJECT"; reason: string }) =>

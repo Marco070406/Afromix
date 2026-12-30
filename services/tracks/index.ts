@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { cacheGet, cacheSet, cacheDel } from "@/lib/redis";
+import { cacheGet, cacheSet, cacheDel, cacheDelPattern } from "@/lib/redis";
 import { artistSelect } from "@/services/mixes";
 import { notifyFollowersNewTrack } from "@/services/notifications";
 import type { CreateTrackInput, UpdateTrackInput, TrackQuery } from "@/lib/validations/track";
@@ -121,7 +121,7 @@ export async function createTrack(
     },
   });
 
-  await cacheDel("tracks:list:*");
+  await cacheDelPattern("tracks:list:*");
 
   // Notifie les followers si le morceau est créé directement en statut PUBLISHED
   if (track.status === "PUBLISHED") {

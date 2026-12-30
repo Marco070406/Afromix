@@ -46,7 +46,7 @@ function UploadWizard() {
         <div ref={contentRef} key={step} tabIndex={-1} className="min-w-0 animate-fade-in outline-none">
           {step === 0 && <StepDetails draft={draft} onDone={(saved) => { setDraft(saved); next(); }} />}
           {step === 1 && draft && <StepAudio mixId={draft.id} audio={audio} onBack={back} onNext={next} />}
-          {step === 2 && draft && <StepCover draft={draft} artistName={artistName} onBack={back} onNext={next} />}
+          {step === 2 && draft && <StepCover draft={draft} artistName={artistName} onBack={back} onSkip={next} onNext={next} />}
           {step === 3 && draft && (
             <StepTracklist mixId={draft.id} items={tracklist} onAdd={(item) => setTracklist((prev) => [...prev, item])} onBack={back} onNext={next} />
           )}

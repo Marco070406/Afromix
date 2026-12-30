@@ -26,6 +26,7 @@ export default function EventsPage() {
   const queryClient = useQueryClient();
 
   const [selectedCountry, setSelectedCountry] = useState<string>("ALL");
+  const [when, setWhen] = useState<"upcoming" | "past">("upcoming");
   const [adminStatusFilter, setAdminStatusFilter] = useState<string>("ALL");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
@@ -35,8 +36,8 @@ export default function EventsPage() {
   const canCreate = isArtist || isAdmin;
 
   const { data: eventsData, isLoading, isError, refetch } = useQuery({
-    queryKey: ["events", adminStatusFilter],
-    queryFn: () => eventsApi.list(isAdmin ? { status: adminStatusFilter } : undefined),
+    queryKey: ["events", when, adminStatusFilter],
+    queryFn: () => eventsApi.list(isAdmin ? { when, status: adminStatusFilter } : { when }),
   });
 
   const deleteMutation = useMutation({
@@ -106,20 +107,34 @@ export default function EventsPage() {
       <PageHeader
         title={t("nav.events")}
         description={tr(
-          "Les prochaines dates des DJ d'AfroMix : clubs, festivals et concerts.",
-          "Upcoming dates from AfroMix DJs: clubs, festivals and concerts."
+          "Les dates des DJ d'AfroMix : clubs, festivals et concerts.",
+          "Dates from AfroMix DJs: clubs, festivals and concerts."
         )}
         actions={createButton}
       />
 
+      <Tabs
+        label={tr("Période", "Period")}
+        className="mb-6"
+        tabs={[
+          { id: "upcoming", label: tr("À venir", "Upcoming") },
+          { id: "past", label: tr("Passés", "Past") },
+        ]}
+        active={when}
+        onChange={(next) => {
+          setWhen(next);
+          setSelectedCountry("ALL");
+        }}
+      />
+
       {isAdmin && (
-        <Tabs
-          label={tr("Modération", "Moderation")}
-          className="mb-6"
-          tabs={adminFilters}
-          active={adminStatusFilter}
-          onChange={setAdminStatusFilter}
-        />
+        <ChipRow label={tr("Modération", "Moderation")} className="mb-6">
+          {adminFilters.map((f) => (
+            <Chip key={f.id} selected={adminStatusFilter === f.id} onClick={() => setAdminStatusFilter(f.id)}>
+              {f.label}{f.count ? ` (${f.count})` : ""}
+            </Chip>
+          ))}
+        </ChipRow>
       )}
 
       {countries.length > 2 && (
@@ -139,9 +154,9 @@ export default function EventsPage() {
       ) : filteredEvents.length === 0 ? (
         <EmptyState
           icon={Calendar}
-          title={tr("Aucune date pour le moment", "No dates yet")}
-          description={tr("Revenez bientôt pour les prochaines soirées.", "Check back soon for upcoming nights.")}
-          action={canCreate ? { label: tr("Créer un événement", "Create an event"), onClick: () => setIsCreateOpen(true) } : undefined}
+          title={when === "past" ? tr("Aucun événement passé", "No past events") : tr("Aucune date à venir", "No upcoming dates")}
+          description={when === "past" ? undefined : tr("Revenez bientôt pour les prochaines soirées.", "Check back soon for upcoming nights.")}
+          action={canCreate && when === "upcoming" ? { label: tr("Créer un événement", "Create an event"), onClick: () => setIsCreateOpen(true) } : undefined}
         />
       ) : (
         <ul className="border-b border-line">

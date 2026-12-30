@@ -1,5 +1,6 @@
 "use client";
 
+import { isPastEvent } from "@/lib/event-time";
 import { useState } from "react";
 import { Share2, Trash2 } from "lucide-react";
 import { eventsApi } from "@/app/(frontend)/lib/api/events";
@@ -134,7 +135,7 @@ export function EventDetailModal({ event, isOpen, onClose, onDelete }: EventDeta
         <EventInfo event={event} onNavigate={onClose} />
 
         <div className="flex flex-wrap items-center gap-2 border-t border-line pt-5">
-          {event.ticketUrl && <TicketLink url={event.ticketUrl} />}
+          {event.ticketUrl && !isPastEvent(event) && <TicketLink url={event.ticketUrl} />}
           <Button variant="secondary" size="lg" onClick={handleShare}>
             <Share2 className="h-4 w-4" />
             {tr("Partager", "Share")}

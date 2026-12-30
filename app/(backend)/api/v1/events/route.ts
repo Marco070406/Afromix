@@ -7,13 +7,25 @@ import { notifyFollowersNewEvent } from "@/services/notifications";
 import type { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { httpUrl, imageUrl } from "@/lib/validations/common";
+import { EVENT_DEFAULT_DURATION_MS } from "@/lib/event-time";
 
-// ─── GET /api/v1/events ───────────────────────────────────────────────────────
+/** Même règle que isPastEvent() : la fin annoncée, sinon le début plus une nuit. */
+function periodFilter(when: string | null): Prisma.EventWhereInput {
+  if (when !== "upcoming" && when !== "past") return {};
+  const now = new Date();
+  const lastStart = new Date(now.getTime() - EVENT_DEFAULT_DURATION_MS);
+  return when === "past"
+    ? { OR: [{ endAt: { lt: now } }, { endAt: null, startAt: { lt: lastStart } }] }
+    : { OR: [{ endAt: { gte: now } }, { endAt: null, startAt: { gte: lastStart } }] };
+}
+
+// ─── GET /api/v1/events?when=upcoming|past ───────────────────────────────────────────────────────
 export async function GET(request: NextRequest): Promise<Response> {
   try {
     const session = await getSession();
     const { searchParams } = new URL(request.url);
     const requestedStatus = searchParams.get("status");
+    const when = searchParams.get("when");
 
     let whereClause: Prisma.EventWhereInput = { status: "APPROVED" };
 
@@ -38,8 +50,9 @@ export async function GET(request: NextRequest): Promise<Response> {
     }
 
     const events = await prisma.event.findMany({
-      where: whereClause,
-      orderBy: { startAt: "asc" },
+      where: { AND: [whereClause, periodFilter(when)] },
+      // Les prochaines dates d'abord ; côté passé, les plus récentes
+      orderBy: { startAt: when === "past" ? "desc" : "asc" },
       include: {
         artist: {
           select: {

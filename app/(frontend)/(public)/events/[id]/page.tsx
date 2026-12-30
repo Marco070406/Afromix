@@ -1,5 +1,6 @@
 "use client";
 
+import { isPastEvent } from "@/lib/event-time";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -78,7 +79,7 @@ export default function EventDetailPage() {
           <h1 className="type-poster mt-3 break-words text-5xl text-white sm:text-7xl">{event.title}</h1>
           {event.status !== "APPROVED" && <div className="mt-5"><EventStatusBadge status={event.status} /></div>}
           <div className="mb-10 mt-7 flex flex-wrap gap-2">
-            {event.ticketUrl && <TicketLink url={event.ticketUrl} />}
+            {event.ticketUrl && !isPastEvent(event) && <TicketLink url={event.ticketUrl} />}
             <Button variant="secondary" size="lg" onClick={handleShare}>
               <Share2 className="h-4 w-4" />
               {tr("Partager", "Share")}

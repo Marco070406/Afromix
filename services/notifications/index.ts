@@ -78,21 +78,35 @@ export async function notifyNewLike(
   });
 }
 
-export async function notifyNewComment(
-  contentOwnerUserId: string,
-  commenterDisplayName: string,
-  commenterAvatarUrl: string | null,
-  contentTitle: string,
-  contentUrl: string,
-  commentPreview: string
-): Promise<void> {
+/** Prévient l'auteur du commentaire d'origine pour une réponse, sinon le DJ. Jamais soi-même. */
+export async function notifyNewComment(comment: {
+  authorId: string;
+  authorName: string;
+  authorAvatarUrl: string | null;
+  content: string;
+  mix: { title: string; slug: string; ownerUserId: string };
+  parentAuthorId?: string;
+}): Promise<void> {
+  const { mix, parentAuthorId } = comment;
+  const userId = parentAuthorId ?? mix.ownerUserId;
+  if (userId === comment.authorId) return;
+  try {
+    const recipient = await prisma.user.count({ where: { id: userId, deletedAt: null, notifyComments: true } });
+    if (recipient === 0) return;
+  } catch (error) {
+    console.error("[notifications] commentaire non signalé", error);
+    return;
+  }
+
   await createNotification({
-    userId: contentOwnerUserId,
+    userId,
     type: "NEW_COMMENT",
-    title: `${commenterDisplayName} a commenté "${contentTitle}"`,
-    body: commentPreview.slice(0, 100),
-    imageUrl: commenterAvatarUrl ?? undefined,
-    linkUrl: contentUrl,
+    title: parentAuthorId
+      ? `${comment.authorName} a répondu à votre commentaire sur "${mix.title}"`
+      : `${comment.authorName} a commenté "${mix.title}"`,
+    body: comment.content.slice(0, 100),
+    imageUrl: comment.authorAvatarUrl ?? undefined,
+    linkUrl: `/mixes/${mix.slug}`,
   });
 }
 
@@ -115,7 +129,7 @@ export async function notifyFollowersNewMix(
 
   do {
     const follows = await prisma.follow.findMany({
-      where: { followingId: artistUserId },
+      where: { followingId: artistUserId, follower: { notifyMixes: true } },
       take: BATCH,
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       select: { id: true, followerId: true },
@@ -152,7 +166,7 @@ export async function notifyFollowersNewTrack(
 
   do {
     const follows = await prisma.follow.findMany({
-      where: { followingId: artistUserId },
+      where: { followingId: artistUserId, follower: { notifyMixes: true } },
       take: BATCH,
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       select: { id: true, followerId: true },
@@ -191,7 +205,7 @@ export async function notifyFollowersNewEvent(
 
   do {
     const follows = await prisma.follow.findMany({
-      where: { followingId: artistUserId },
+      where: { followingId: artistUserId, follower: { notifyEvents: true } },
       take: BATCH,
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
       select: { id: true, followerId: true },

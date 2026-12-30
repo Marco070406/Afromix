@@ -81,6 +81,9 @@ async function request<T>(
     }
   }
 
+  // Suppression réussie : réponse sans contenu, donc rien à lire
+  if (res.status === 204) return { success: true, data: undefined as T };
+
   let json: ApiResponse<T>;
   try {
     json = await res.json();

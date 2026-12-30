@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { MixSummary, MixDetail, CommentDto } from "@/types/api";
+import type { MixSummary, MixDetail, CommentDto, OwnMix } from "@/types/api";
 
 export interface MixQuery {
   page?: number;
@@ -21,6 +21,9 @@ export const mixesApi = {
     Object.entries(params).forEach(([k, v]) => { if (v !== undefined) q.set(k, String(v)); });
     return api.get<MixSummary[]>(`/mixes?${q}`);
   },
+
+  /** Mixes du DJ connecté, brouillons compris */
+  mine: () => api.get<OwnMix[]>("/mixes/mine"),
 
   getBySlug: (slug: string) => api.get<MixDetail>(`/mixes/${slug}`),
 
