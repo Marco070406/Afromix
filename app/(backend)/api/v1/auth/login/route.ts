@@ -34,6 +34,7 @@ export async function POST(request: Request): Promise<Response> {
       userId: result.userId,
       email: result.email,
       role: result.role,
+      twoFactorRequired: result.twoFactorRequired,
     });
   } catch (err) {
     const e = err as Error & { status?: number };

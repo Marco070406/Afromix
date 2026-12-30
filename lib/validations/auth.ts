@@ -24,6 +24,11 @@ export const verifyEmailSchema = z.object({
   code: z.string().regex(/^\d{6}$/, "Le code contient 6 chiffres"),
 });
 
+export const twoFactorSetupSchema = z.object({ password: z.string().min(1).max(200) });
+
+/** Code de l'application (6 chiffres) ou code de secours */
+export const twoFactorCodeSchema = z.object({ code: z.string().trim().min(6).max(40) });
+
 export const resendVerificationSchema = z.object({
   email: z.email("Email invalide"),
 });

@@ -1,8 +1,11 @@
 import type { Role } from "@prisma/client";
 import { POST as login } from "@/app/(backend)/api/v1/auth/login/route";
+import { POST as enableMfa } from "@/app/(backend)/api/v1/auth/mfa/enable/route";
+import { POST as setupMfa } from "@/app/(backend)/api/v1/auth/mfa/setup/route";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/services/auth/password";
 import { TestClient } from "./client";
+import { totpCode } from "./totp";
 
 export const PASSWORD = "Motdepasse1";
 
@@ -42,7 +45,23 @@ async function createAccount(role: Role): Promise<TestDj> {
 }
 
 export const createListener = (): Promise<TestAccount> => createAccount("USER");
-export const createAdmin = (): Promise<TestAccount> => createAccount("ADMIN");
+/** Administrateur connecté, sans double vérification : il n'a encore aucun droit. */
+export const createUnprotectedAdmin = (): Promise<TestAccount> => createAccount("ADMIN");
+
+export interface TestAdmin extends TestAccount {
+  secret: string;
+  recoveryCodes: string[];
+}
+
+/** Administrateur qui a activé la double vérification. */
+export async function createAdmin(): Promise<TestAdmin> {
+  const admin = await createUnprotectedAdmin();
+  const { data: setup } = await admin.client.call(setupMfa, { body: { password: PASSWORD } });
+  // Code de la période précédente : le code actuel reste libre pour le test
+  const enabled = await admin.client.call(enableMfa, { body: { code: totpCode(setup.secret, -1) } });
+  if (enabled.status !== 200) throw new Error(`Activation de test impossible : ${enabled.status}`);
+  return { ...admin, secret: setup.secret, recoveryCodes: enabled.data.recoveryCodes };
+}
 export const createDj = (): Promise<TestDj> => createAccount("ARTIST");
 
 /** Mix déjà publié, pour les tests qui ne portent pas sur l'envoi. */

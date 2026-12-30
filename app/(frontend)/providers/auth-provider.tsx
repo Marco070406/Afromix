@@ -16,8 +16,9 @@ interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
   isArtist: boolean;
+  /** Administrateur ayant passé la double vérification ; sinon le serveur refuse ses actions */
   isAdmin: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<{ role: string; twoFactorRequired: boolean }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -52,8 +53,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    await authApi.login(email, password);
+    const { data } = await authApi.login(email, password);
     await refresh();
+    return data;
   }, [refresh]);
 
   const logout = useCallback(async () => {
@@ -69,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         isAuthenticated: !!user,
         isArtist: user?.role === "ARTIST",
-        isAdmin: user?.role === "ADMIN",
+        isAdmin: user?.role === "ADMIN" && !!user.twoFactor?.verified,
         login,
         logout,
         refresh,

@@ -4,7 +4,7 @@
  */
 import { jwtVerify } from "jose";
 
-export type TokenType = "access" | "refresh";
+export type TokenType = "access" | "refresh" | "mfa";
 
 const DEV_FALLBACK_SECRET = "dev-only-secret-not-for-production-use!!";
 

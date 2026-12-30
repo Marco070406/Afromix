@@ -47,6 +47,7 @@ export async function GET(): Promise<Response> {
       artistProfile: {
         select: { id: true, slug: true, stageName: true, avatarUrl: true },
       },
+      twoFactor: { select: { enabledAt: true } },
     },
   });
 
@@ -59,6 +60,11 @@ export async function GET(): Promise<Response> {
     emailVerified: !!user.emailVerified,
     profile: user.profile,
     artistProfile: user.artistProfile,
+    // Administrateurs seulement : l'écran d'administration demande l'activation ou le code
+    twoFactor:
+      user.role === "ADMIN"
+        ? { enabled: !!user.twoFactor?.enabledAt, verified: session.role === "ADMIN" }
+        : null,
   });
 }
 

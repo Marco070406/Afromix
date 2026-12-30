@@ -22,7 +22,7 @@ export async function POST(): Promise<Response> {
   // Le compte doit toujours exister et ne pas être suspendu (deletedAt)
   const user = await prisma.user.findUnique({
     where: { id: payload.sub },
-    select: { id: true, role: true, deletedAt: true },
+    select: { id: true, role: true, deletedAt: true, twoFactor: { select: { enabledAt: true } } },
   });
 
   if (!user || user.deletedAt) {
@@ -31,7 +31,9 @@ export async function POST(): Promise<Response> {
   }
 
   // Issue new tokens (both access and refresh are rotated)
-  await setAuthCookies(user.id, user.role);
+  // La double vérification reste acquise tant que le téléphone enregistré n'a pas changé
+  const enabledAt = user.twoFactor?.enabledAt;
+  await setAuthCookies(user.id, user.role, enabledAt?.getTime() === payload.mfa ? enabledAt : null);
 
   return ok({ refreshed: true });
 }

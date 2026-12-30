@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { InstallAppSection } from "@/app/(frontend)/components/pwa/install-app-button";
 import { DeleteAccountSection } from "@/app/(frontend)/components/settings/delete-account-section";
 import { NotificationPreferencesSection } from "@/app/(frontend)/components/settings/notification-preferences";
+import { TwoFactorSection } from "@/app/(frontend)/components/settings/two-factor-section";
 import { OptionCard } from "@/app/(frontend)/components/ui/option-card";
 import { PageHeader } from "@/app/(frontend)/components/ui/page-header";
 import { Panel } from "@/app/(frontend)/components/ui/panel";
@@ -32,6 +33,8 @@ export default function SettingsPage() {
       <InstallAppSection />
 
       <NotificationPreferencesSection />
+
+      <TwoFactorSection />
 
       <DeleteAccountSection />
     </div>

@@ -5,6 +5,7 @@ import { AdminErrorsPanel } from "@/app/(frontend)/components/admin/admin-errors
 import { AdminEventsPanel } from "@/app/(frontend)/components/admin/admin-events-panel";
 import { AdminReportsPanel } from "@/app/(frontend)/components/admin/admin-reports-panel";
 import { AdminUsersPanel } from "@/app/(frontend)/components/admin/admin-users-panel";
+import { TwoFactorGate } from "@/app/(frontend)/components/admin/two-factor-gate";
 import { RequireAuth } from "@/app/(frontend)/components/auth/require-auth";
 import { PageHeader } from "@/app/(frontend)/components/ui/page-header";
 import { Tabs } from "@/app/(frontend)/components/ui/tabs";
@@ -20,22 +21,24 @@ export default function AdminPage() {
     <RequireAuth role="ADMIN">
       <div className="page">
         <PageHeader title="Administration" />
-        <Tabs
-          label="Administration"
-          tabs={[
-            { id: "reports", label: tr("Signalements", "Reports") },
-            { id: "users", label: tr("Comptes", "Accounts") },
-            { id: "events", label: tr("Événements", "Events") },
-            { id: "errors", label: tr("Erreurs", "Errors") },
-          ]}
-          active={tab}
-          onChange={setTab}
-          className="mb-6"
-        />
-        {tab === "reports" && <AdminReportsPanel />}
-        {tab === "users" && <AdminUsersPanel />}
-        {tab === "events" && <AdminEventsPanel />}
-        {tab === "errors" && <AdminErrorsPanel />}
+        <TwoFactorGate>
+          <Tabs
+            label="Administration"
+            tabs={[
+              { id: "reports", label: tr("Signalements", "Reports") },
+              { id: "users", label: tr("Comptes", "Accounts") },
+              { id: "events", label: tr("Événements", "Events") },
+              { id: "errors", label: tr("Erreurs", "Errors") },
+            ]}
+            active={tab}
+            onChange={setTab}
+            className="mb-6"
+          />
+          {tab === "reports" && <AdminReportsPanel />}
+          {tab === "users" && <AdminUsersPanel />}
+          {tab === "events" && <AdminEventsPanel />}
+          {tab === "errors" && <AdminErrorsPanel />}
+        </TwoFactorGate>
       </div>
     </RequireAuth>
   );

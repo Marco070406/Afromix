@@ -18,7 +18,7 @@ const HTTP_TOO_MANY_REQUESTS = 429;
 /** Suppression définitive du compte par son titulaire. Masquée aux visiteurs et aux administrateurs. */
 export function DeleteAccountSection() {
   const { tr } = useI18n();
-  const { user, isAdmin, isArtist, logout, refresh } = useAuth();
+  const { user, isArtist, logout, refresh } = useAuth();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [password, setPassword] = useState("");
@@ -46,7 +46,7 @@ export function DeleteAccountSection() {
     },
   });
 
-  if (!user || isAdmin) return null;
+  if (!user || user.role === "ADMIN") return null;
 
   return (
     <Panel title={tr("Supprimer mon compte", "Delete my account")} description={tr("Cette action est définitive.", "This cannot be undone.")}>

@@ -16,7 +16,9 @@ import { useI18n, type TranslationKey } from "@/app/(frontend)/providers/i18n-pr
 
 export function Sidebar() {
   const pathname = usePathname();
-  const { user, isArtist, isAdmin } = useAuth();
+  const { user, isArtist } = useAuth();
+  // Le lien reste visible avant la double vérification : la page d'administration la demande
+  const isAdmin = user?.role === "ADMIN";
   const { language, setLanguage, t, tr } = useI18n();
   const [collapsedRaw, setCollapsedRaw] = useStoredValue("afromix_sidebar_collapsed", "false");
   const isCollapsed = collapsedRaw === "true";

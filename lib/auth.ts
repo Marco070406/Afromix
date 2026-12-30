@@ -8,12 +8,16 @@ const ACCESS_TOKEN_TTL = "15m";
 const REFRESH_TOKEN_TTL = "30d";
 const COOKIE_NAME_ACCESS = "afromix_access";
 const COOKIE_NAME_REFRESH = "afromix_refresh";
+const COOKIE_NAME_MFA = "afromix_mfa";
+const MFA_PENDING_SECONDS = 10 * 60;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface JwtPayload {
   sub: string;   // userId
   role: string;
+  /** Double vérification passée : date d'activation (ms). Absent sinon. */
+  mfa?: number;
   iat?: number;
   exp?: number;
 }
@@ -28,8 +32,8 @@ export async function signAccessToken(payload: Omit<JwtPayload, "iat" | "exp">) 
     .sign(JWT_SECRET);
 }
 
-export async function signRefreshToken(userId: string) {
-  return new SignJWT({ sub: userId, typ: "refresh" })
+export async function signRefreshToken(userId: string, mfa?: number) {
+  return new SignJWT({ sub: userId, mfa, typ: "refresh" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(REFRESH_TOKEN_TTL)
@@ -43,10 +47,12 @@ export async function verifyToken(token: string, type: TokenType = "access"): Pr
 
 // ─── Cookie helpers ───────────────────────────────────────────────────────────
 
-export async function setAuthCookies(userId: string, role: string) {
+/** `mfaEnabledAt` : à fournir seulement si la double vérification a été passée. */
+export async function setAuthCookies(userId: string, role: string, mfaEnabledAt?: Date | null) {
+  const mfa = mfaEnabledAt?.getTime();
   const [accessToken, refreshToken] = await Promise.all([
-    signAccessToken({ sub: userId, role }),
-    signRefreshToken(userId),
+    signAccessToken({ sub: userId, role, mfa }),
+    signRefreshToken(userId, mfa),
   ]);
 
   const cookieStore = await cookies();
@@ -74,6 +80,32 @@ export async function clearAuthCookies() {
   const cookieStore = await cookies();
   cookieStore.delete(COOKIE_NAME_ACCESS);
   cookieStore.delete(COOKIE_NAME_REFRESH);
+  cookieStore.delete(COOKIE_NAME_MFA);
+}
+
+/** Mot de passe accepté, code encore attendu : ce jeton n'ouvre aucune session. */
+export async function setPendingMfaCookie(userId: string) {
+  const token = await new SignJWT({ sub: userId, typ: "mfa" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(`${MFA_PENDING_SECONDS}s`)
+    .sign(JWT_SECRET);
+  (await cookies()).set(COOKIE_NAME_MFA, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: MFA_PENDING_SECONDS,
+  });
+}
+
+export async function getPendingMfaUserId(): Promise<string | null> {
+  const token = (await cookies()).get(COOKIE_NAME_MFA)?.value;
+  return token ? ((await verifyToken(token, "mfa"))?.sub ?? null) : null;
+}
+
+export async function clearPendingMfaCookie() {
+  (await cookies()).delete(COOKIE_NAME_MFA);
 }
 
 // ─── Session helpers ──────────────────────────────────────────────────────────
@@ -82,12 +114,16 @@ export async function clearAuthCookies() {
  * Reads the access token from cookies and returns the decoded payload.
  * Returns null if no valid token is found.
  * Safe to call from Server Components and Route Handlers.
+ *
+ * Un administrateur qui n'a pas passé la double vérification est traité comme un simple
+ * utilisateur : tous les contrôles `role === "ADMIN"` du site lui sont donc fermés.
  */
 export async function getSession(): Promise<JwtPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME_ACCESS)?.value;
   if (!token) return null;
-  return verifyToken(token);
+  const session = await verifyToken(token);
+  return session?.role === "ADMIN" && !session.mfa ? { ...session, role: "USER" } : session;
 }
 
 /**

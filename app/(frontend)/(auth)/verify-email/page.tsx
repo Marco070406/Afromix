@@ -44,7 +44,11 @@ function VerifyEmailContent() {
     setSubmitting(true);
     setError(null);
     try {
-      await authApi.verifyEmail(email, code);
+      const { data } = await authApi.verifyEmail(email, code);
+      if (data.twoFactorRequired) {
+        router.push("/two-factor");
+        return;
+      }
       await refresh();
       toast.success(tr("Adresse confirmée, bienvenue sur AfroMix !", "Email confirmed, welcome to AfroMix!"));
       router.push("/");

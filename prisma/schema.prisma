@@ -172,6 +172,7 @@ model User {
   oauthAccounts      OAuthAccount[]
   emailVerifications EmailVerification[]
   passwordResets     PasswordReset[]
+  twoFactor          TwoFactor?
   auditLogs          AuditLog[]
   eventsCreated      Event[]             @relation("eventsCreated")
   bookingInquiriesSent BookingInquiry[]
@@ -289,6 +290,20 @@ model OAuthAccount {
 // ─────────────────────────────────────────
 
 /// Token envoyé par email pour vérifier l'adresse à l'inscription
+/// Double vérification d'un administrateur (application d'authentification)
+model TwoFactor {
+  userId        String    @id
+  secret        String    // clé chiffrée, jamais en clair
+  enabledAt     DateTime? // null tant que le premier code n'a pas été saisi
+  lastStep      Int?      // dernière période utilisée : un code ne sert qu'une fois
+  recoveryCodes String[]  @default([]) // empreintes des codes de secours restants
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("two_factors")
+}
+
 model EmailVerification {
   id        String   @id @default(cuid())
   userId    String

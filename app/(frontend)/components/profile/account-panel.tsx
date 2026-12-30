@@ -147,7 +147,7 @@ function AccountDetails({ onEdit }: { onEdit: () => void }) {
 /** Onglet « Compte » du profil. */
 export function AccountPanel() {
   const { tr } = useI18n();
-  const { logout, isArtist, isAdmin } = useAuth();
+  const { user, logout, isArtist } = useAuth();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
 
@@ -175,7 +175,7 @@ export function AccountPanel() {
           </div>
         )}
         {isArtist && <Link href="/dashboard" className={buttonVariants({ variant: "secondary", className: "w-full" })}>{tr("Ouvrir l'espace DJ", "Open the DJ area")}</Link>}
-        {isAdmin && <Link href="/admin" className={buttonVariants({ variant: "secondary", className: "w-full" })}>{tr("Ouvrir l'administration", "Open administration")}</Link>}
+        {user?.role === "ADMIN" && <Link href="/admin" className={buttonVariants({ variant: "secondary", className: "w-full" })}>{tr("Ouvrir l'administration", "Open administration")}</Link>}
         <Link href="/settings" className={buttonVariants({ variant: "secondary", className: "w-full" })}>{tr("Réglages", "Settings")}</Link>
         <Button variant="ghost" onClick={handleLogout} className="w-full">
           <LogOut className="h-4 w-4" />

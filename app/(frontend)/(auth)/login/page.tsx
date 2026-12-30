@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { Button } from "@/app/(frontend)/components/ui/button";
 import { Input } from "@/app/(frontend)/components/ui/input";
+import { safePath } from "@/app/(frontend)/lib/safe-path";
 import { ApiError } from "@/app/(frontend)/lib/api/client";
 import { AuthLink, AuthShell } from "@/app/(frontend)/components/auth/auth-shell";
 import { PasswordInput } from "@/app/(frontend)/components/auth/password-input";
@@ -36,9 +37,14 @@ export default function LoginPage() {
 
   const onSubmit = async (data: FormValues) => {
     try {
-      await login(data.email, data.password);
+      const { role, twoFactorRequired } = await login(data.email, data.password);
+      // Sans page demandée, un administrateur arrive sur l'administration, où la protection s'active
+      const from = safePath(searchParams.get("from"), role === "ADMIN" ? "/admin" : "/");
+      if (twoFactorRequired) {
+        router.push(`/two-factor?from=${encodeURIComponent(from)}`);
+        return;
+      }
       toast.success(tr("Connexion réussie !", "Logged in!"));
-      const from = searchParams.get("from") ?? "/";
       router.push(from);
     } catch (err) {
       if (err instanceof ApiError) {

@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { setAuthCookies } from "@/lib/auth";
 import { sendVerificationEmail } from "@/lib/email";
 import { rateLimit } from "@/lib/redis";
 import { hashPassword, verifyPassword } from "./password";
+import { openSession } from "./session";
 import { createEmailOtp } from "./tokens";
 import type { RegisterInput, LoginInput } from "@/lib/validations/auth";
 
@@ -11,8 +11,8 @@ export interface AuthResult {
   email: string;
   role: string;
   emailVerified: boolean;
-  accessToken: string;
-  refreshToken: string;
+  /** Administrateur : la session s'ouvrira après le code de l'application */
+  twoFactorRequired: boolean;
 }
 
 export interface RegisterResult {
@@ -119,15 +119,14 @@ export async function loginUser(input: LoginInput): Promise<AuthResult> {
     throw Object.assign(new Error("Email not verified"), { status: 403, code: "EMAIL_NOT_VERIFIED", email: user.email });
   }
 
-  const { accessToken, refreshToken } = await setAuthCookies(user.id, user.role);
+  const { twoFactorRequired } = await openSession(user);
 
   return {
     userId: user.id,
     email: user.email,
     role: user.role,
     emailVerified: true,
-    accessToken,
-    refreshToken,
+    twoFactorRequired,
   };
 }
 

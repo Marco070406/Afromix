@@ -1,6 +1,6 @@
 import { verifyEmailOtp, EMAIL_OTP_MAX_ATTEMPTS } from "@/services/auth/tokens";
 import { verifyEmailSchema } from "@/lib/validations/auth";
-import { setAuthCookies } from "@/lib/auth";
+import { openSession } from "@/services/auth/session";
 import { rateLimit, clientIp } from "@/lib/redis";
 import { ok, badRequest, serverError, tooManyRequests } from "@/lib/response";
 
@@ -40,8 +40,8 @@ export async function POST(request: Request): Promise<Response> {
       });
     }
 
-    await setAuthCookies(result.userId, result.role);
-    return ok({ userId: result.userId, role: result.role, emailVerified: true });
+    const { twoFactorRequired } = await openSession({ id: result.userId, role: result.role });
+    return ok({ userId: result.userId, role: result.role, emailVerified: true, twoFactorRequired });
   } catch (err) {
     console.error("[POST /api/v1/auth/verify-email]", err);
     return serverError();
