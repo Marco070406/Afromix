@@ -6,19 +6,24 @@ const globalForRedis = globalThis as unknown as {
   redis: Redis | null | undefined;
 };
 
+// Si Redis ne répond plus, le site continue sans lui : mieux vaut abandonner vite
+const CONNECT_TIMEOUT_MS = 2000;
+const COMMAND_TIMEOUT_MS = 1000;
+
 function createRedisClient(): Redis | null {
   const url = process.env.REDIS_URL;
   if (!url) {
-    // Redis est optionnel — le cache et le rate limiting seront désactivés
-    // tant que REDIS_URL n'est pas configuré.
+    // Redis est optionnel : sans lui, chaque instance garde son propre cache et ses propres compteurs.
     if (process.env.NODE_ENV === "production") {
-      console.warn("[Redis] REDIS_URL is not set — cache and rate limiting disabled.");
+      console.warn("[Redis] REDIS_URL is not set — cache and rate limiting are per instance.");
     }
     return null;
   }
 
   const client = new Redis(url, {
-    maxRetriesPerRequest: 3,
+    maxRetriesPerRequest: 1,
+    connectTimeout: CONNECT_TIMEOUT_MS,
+    commandTimeout: COMMAND_TIMEOUT_MS,
     enableReadyCheck: true,
     lazyConnect: true,
   });
@@ -37,6 +42,19 @@ export const redis: Redis | null =
 
 if (process.env.NODE_ENV !== "production") {
   globalForRedis.redis = redis;
+}
+
+export type CacheState = "partagée" | "locale" | "panne";
+
+/** Dit si les serveurs partagent leur mémoire ; lu par la route de contrôle du site. */
+export async function cacheState(): Promise<CacheState> {
+  if (!redis) return "locale";
+  try {
+    await redis.ping();
+    return "partagée";
+  } catch {
+    return "panne";
+  }
 }
 
 // ─── Cache helpers ────────────────────────────────────────────────────────────

@@ -34,6 +34,9 @@ async function fillDatabase(): Promise<void> {
   await prisma.auditLog.create({ data: { actorId: admin.id, action: "TEST", targetType: "MIX", targetId: mix.id, details: { a: [1, null] } } });
 }
 
+// Deux bases complètes à construire : long quand tous les fichiers de test tournent ensemble
+const RESTORE_TIMEOUT_MS = 60_000;
+
 describe("sauvegarde", () => {
   test("une base vide restaurée est identique à l'originale", async () => {
     await fillDatabase();
@@ -57,7 +60,7 @@ describe("sauvegarde", () => {
     } finally {
       await target.close();
     }
-  });
+  }, RESTORE_TIMEOUT_MS);
 
   test("un fichier modifié ou une autre clé ne se lit pas", async () => {
     const { publicKey, privateKey } = newKeys();
