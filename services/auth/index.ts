@@ -4,6 +4,7 @@ import { rateLimit } from "@/lib/redis";
 import { hashPassword, verifyPassword } from "./password";
 import { openSession } from "./session";
 import { createEmailOtp } from "./tokens";
+import type { TwoFactorMethod } from "./two-factor";
 import type { RegisterInput, LoginInput } from "@/lib/validations/auth";
 
 export interface AuthResult {
@@ -11,8 +12,8 @@ export interface AuthResult {
   email: string;
   role: string;
   emailVerified: boolean;
-  /** Administrateur : la session s'ouvrira après le code de l'application */
-  twoFactorRequired: boolean;
+  /** Administrateur : la session s'ouvrira après ce second code */
+  twoFactor: TwoFactorMethod | null;
 }
 
 export interface RegisterResult {
@@ -119,14 +120,14 @@ export async function loginUser(input: LoginInput): Promise<AuthResult> {
     throw Object.assign(new Error("Email not verified"), { status: 403, code: "EMAIL_NOT_VERIFIED", email: user.email });
   }
 
-  const { twoFactorRequired } = await openSession(user);
+  const { twoFactor } = await openSession(user);
 
   return {
     userId: user.id,
     email: user.email,
     role: user.role,
     emailVerified: true,
-    twoFactorRequired,
+    twoFactor,
   };
 }
 

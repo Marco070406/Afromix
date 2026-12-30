@@ -8,12 +8,14 @@ import { startTwoFactorSetup } from "@/services/auth/two-factor";
 
 /**
  * POST /api/v1/auth/mfa/setup — body : { password }
- * Prépare la double vérification d'un administrateur et renvoie le QR code à scanner.
+ * Prépare le passage du code par e-mail à une application et renvoie le QR code à scanner.
  * Le mot de passe est redemandé : une session volée ne suffit pas à enregistrer un téléphone.
  */
 export async function POST(request: Request): Promise<Response> {
   const session = await getSession();
   if (!session) return unauthorized();
+  // Code par e-mail déjà saisi : sinon le mot de passe seul suffirait à enregistrer un téléphone
+  if (session.role !== "ADMIN") return forbidden();
 
   const limited = await limitOrNull("mfa-setup", session.sub, 5, 15 * 60);
   if (limited) return limited;

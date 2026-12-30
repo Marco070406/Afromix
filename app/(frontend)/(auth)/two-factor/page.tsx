@@ -15,16 +15,19 @@ function TwoFactorContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { refresh } = useAuth();
+  const method = searchParams.get("method") === "app" ? "app" : "email";
 
   return (
     <AuthShell
       title={tr("Double vérification", "Two-step verification")}
-      description={tr("Ouvrez votre application d'authentification et saisissez le code affiché pour AfroMix.", "Open your authenticator app and enter the code shown for AfroMix.")}
+      description={method === "app"
+        ? tr("Ouvrez votre application d'authentification et saisissez le code affiché pour AfroMix.", "Open your authenticator app and enter the code shown for AfroMix.")
+        : tr("Saisissez le code à 6 chiffres envoyé à votre adresse e-mail. Il expire au bout de 10 minutes : pensez à vérifier vos spams.", "Enter the 6-digit code sent to your email. It expires after 10 minutes: check your spam folder.")}
       footer={<AuthLink href="/login">{tr("Retour à la connexion", "Back to login")}</AuthLink>}
     >
       <TwoFactorCodeForm
         submitLabel={tr("Se connecter", "Log in")}
-        allowRecovery
+        method={method}
         onSubmit={async (code) => {
           await authApi.verifyTwoFactor(code);
           await refresh();

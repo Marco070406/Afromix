@@ -16,58 +16,58 @@ function generateToken(): string {
 export const EMAIL_OTP_TTL_MINUTES = 10;
 export const EMAIL_OTP_MAX_ATTEMPTS = 5;
 
+/** Un code de connexion ne peut pas confirmer une adresse, et inversement */
+type OtpPurpose = "verify" | "login";
+
 /**
  * Empreinte HMAC du code, liée à l'utilisateur et salée par le secret serveur :
  * le code n'est jamais stocké en clair, et une fuite de la base ne permet pas
  * de retrouver les codes en essayant le million de combinaisons hors ligne.
  */
-function hashOtp(userId: string, code: string): string {
-  return crypto.createHmac("sha256", JWT_SECRET).update(`${userId}:${code}`).digest("hex");
+function hashOtp(userId: string, code: string, purpose: OtpPurpose): string {
+  const scope = purpose === "login" ? "login:" : "";
+  return crypto.createHmac("sha256", JWT_SECRET).update(`${scope}${userId}:${code}`).digest("hex");
 }
 
 /**
  * Crée un nouveau code à 6 chiffres pour l'utilisateur et invalide les précédents.
  * Retourne le code en clair, à envoyer par e-mail uniquement.
  */
-export async function createEmailOtp(userId: string): Promise<string> {
+export async function createEmailOtp(userId: string, purpose: OtpPurpose = "verify"): Promise<string> {
   const code = crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
   const expiresAt = new Date(Date.now() + EMAIL_OTP_TTL_MINUTES * 60 * 1000);
 
   await prisma.$transaction([
     prisma.emailVerification.deleteMany({ where: { userId } }),
-    prisma.emailVerification.create({ data: { userId, token: hashOtp(userId, code), expiresAt } }),
+    prisma.emailVerification.create({ data: { userId, token: hashOtp(userId, code, purpose), expiresAt } }),
   ]);
 
   return code;
 }
 
+type OtpFailure =
+  | { ok: false; reason: "invalid"; attemptsLeft: number }
+  | { ok: false; reason: "expired" | "too_many_attempts" };
+
 export type EmailOtpResult =
   | { ok: true; userId: string; role: string }
-  | { ok: false; reason: "invalid"; attemptsLeft: number }
-  | { ok: false; reason: "expired" | "too_many_attempts" | "already_verified" | "unknown" };
+  | OtpFailure
+  | { ok: false; reason: "already_verified" | "unknown" };
 
 /**
- * Vérifie le code saisi pour une adresse e-mail. En cas de succès, marque l'adresse
- * comme vérifiée. Chaque erreur consomme un essai ; au-delà de la limite le code
- * est invalidé et il faut en demander un nouveau.
+ * Vérifie le dernier code envoyé et le consomme. Chaque erreur coûte un essai ;
+ * au-delà de la limite le code est invalidé et il faut en demander un nouveau.
  */
-export async function verifyEmailOtp(email: string, code: string): Promise<EmailOtpResult> {
-  const user = await prisma.user.findUnique({
-    where: { email: email.toLowerCase() },
-    select: { id: true, role: true, emailVerified: true, deletedAt: true },
-  });
-  if (!user || user.deletedAt) return { ok: false, reason: "unknown" };
-  if (user.emailVerified) return { ok: false, reason: "already_verified" };
-
+export async function consumeEmailOtp(userId: string, code: string, purpose: OtpPurpose): Promise<{ ok: true } | OtpFailure> {
   const record = await prisma.emailVerification.findFirst({
-    where: { userId: user.id, usedAt: null },
+    where: { userId, usedAt: null },
     orderBy: { createdAt: "desc" },
   });
   if (!record || record.expiresAt < new Date()) return { ok: false, reason: "expired" };
   if (record.attempts >= EMAIL_OTP_MAX_ATTEMPTS) return { ok: false, reason: "too_many_attempts" };
 
   const expected = Buffer.from(record.token, "hex");
-  const given = Buffer.from(hashOtp(user.id, code), "hex");
+  const given = Buffer.from(hashOtp(userId, code, purpose), "hex");
   const matches = expected.length === given.length && crypto.timingSafeEqual(expected, given);
 
   if (!matches) {
@@ -81,10 +81,30 @@ export async function verifyEmailOtp(email: string, code: string): Promise<Email
       : { ok: false, reason: "invalid", attemptsLeft: EMAIL_OTP_MAX_ATTEMPTS - attempts };
   }
 
-  await prisma.$transaction([
-    prisma.emailVerification.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
-    prisma.user.update({ where: { id: user.id }, data: { emailVerified: new Date() } }),
-  ]);
+  // Condition sur usedAt : deux demandes simultanées ne peuvent pas utiliser le même code
+  const used = await prisma.emailVerification.updateMany({
+    where: { id: record.id, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+  return used.count === 1 ? { ok: true } : { ok: false, reason: "expired" };
+}
+
+/**
+ * Vérifie le code saisi pour une adresse e-mail. En cas de succès, marque l'adresse
+ * comme vérifiée.
+ */
+export async function verifyEmailOtp(email: string, code: string): Promise<EmailOtpResult> {
+  const user = await prisma.user.findUnique({
+    where: { email: email.toLowerCase() },
+    select: { id: true, role: true, emailVerified: true, deletedAt: true },
+  });
+  if (!user || user.deletedAt) return { ok: false, reason: "unknown" };
+  if (user.emailVerified) return { ok: false, reason: "already_verified" };
+
+  const result = await consumeEmailOtp(user.id, code, "verify");
+  if (!result.ok) return result;
+
+  await prisma.user.update({ where: { id: user.id }, data: { emailVerified: new Date() } });
   return { ok: true, userId: user.id, role: user.role };
 }
 

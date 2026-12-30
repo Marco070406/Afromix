@@ -1,13 +1,13 @@
 import { clearPendingMfaCookie, getPendingMfaUserId, getSession, setAuthCookies } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { clientIp, limitOrNull } from "@/lib/redis";
-import { badRequest, ok, serverError, unauthorized } from "@/lib/response";
+import { badRequest, forbidden, ok, serverError, unauthorized } from "@/lib/response";
 import { twoFactorCodeSchema } from "@/lib/validations/auth";
 import { writeAuditLog } from "@/services/admin";
-import { checkSecondFactor, SECOND_FACTOR_LIMIT, twoFactorEnabledAt } from "@/services/auth/two-factor";
+import { checkSecondFactor, SECOND_FACTOR_LIMIT, twoFactorState } from "@/services/auth/two-factor";
 
 /**
- * POST /api/v1/auth/mfa/verify — body : { code } (application ou code de secours)
+ * POST /api/v1/auth/mfa/verify — body : { code } (e-mail, application ou code de secours)
  * Seconde étape de connexion d'un administrateur, après le mot de passe. Sert aussi à une
  * session déjà ouverte sans les droits d'administration.
  */
@@ -25,14 +25,16 @@ export async function POST(request: Request): Promise<Response> {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, deletedAt: true } });
     if (!user || user.deletedAt) return unauthorized();
 
+    if (user.role !== "ADMIN") return forbidden();
+
+    const { claim } = await twoFactorState(userId);
     const factor = await checkSecondFactor(userId, parsed.data.code);
-    const enabledAt = factor && (await twoFactorEnabledAt(userId));
-    if (!enabledAt) return badRequest("Code invalide");
+    if (!factor) return badRequest("Code invalide");
 
     if (factor === "recovery") {
       await writeAuditLog(userId, "USE_RECOVERY_CODE", "USER", userId, undefined, clientIp(request.headers));
     }
-    await setAuthCookies(userId, user.role, enabledAt);
+    await setAuthCookies(userId, user.role, claim);
     await clearPendingMfaCookie();
     return ok({ verified: true });
   } catch (error) {

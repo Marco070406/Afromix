@@ -40,8 +40,8 @@ export async function POST(request: Request): Promise<Response> {
       });
     }
 
-    const { twoFactorRequired } = await openSession({ id: result.userId, role: result.role });
-    return ok({ userId: result.userId, role: result.role, emailVerified: true, twoFactorRequired });
+    const { twoFactor } = await openSession({ id: result.userId, role: result.role });
+    return ok({ userId: result.userId, role: result.role, emailVerified: true, twoFactor });
   } catch (err) {
     console.error("[POST /api/v1/auth/verify-email]", err);
     return serverError();

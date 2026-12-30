@@ -1,7 +1,10 @@
 import type { Role } from "@prisma/client";
+import { vi } from "vitest";
 import { POST as login } from "@/app/(backend)/api/v1/auth/login/route";
 import { POST as enableMfa } from "@/app/(backend)/api/v1/auth/mfa/enable/route";
 import { POST as setupMfa } from "@/app/(backend)/api/v1/auth/mfa/setup/route";
+import { POST as verifyMfa } from "@/app/(backend)/api/v1/auth/mfa/verify/route";
+import { sendLoginCodeEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/services/auth/password";
 import { TestClient } from "./client";
@@ -45,17 +48,28 @@ async function createAccount(role: Role): Promise<TestDj> {
 }
 
 export const createListener = (): Promise<TestAccount> => createAccount("USER");
-/** Administrateur connecté, sans double vérification : il n'a encore aucun droit. */
-export const createUnprotectedAdmin = (): Promise<TestAccount> => createAccount("ADMIN");
+/** Dernier code de connexion envoyé par e-mail (envoi simulé). */
+export const lastLoginCode = () => vi.mocked(sendLoginCodeEmail).mock.lastCall![1];
 
-export interface TestAdmin extends TestAccount {
+/** Administrateur qui n'a saisi que son mot de passe : son code e-mail est parti. */
+export const createPendingAdmin = (): Promise<TestAccount> => createAccount("ADMIN");
+
+/** Administrateur connecté avec le code reçu par e-mail. */
+export async function createAdmin(): Promise<TestAccount> {
+  const admin = await createPendingAdmin();
+  const verified = await admin.client.call(verifyMfa, { body: { code: lastLoginCode() } });
+  if (verified.status !== 200) throw new Error(`Code de test refusé : ${verified.status}`);
+  return admin;
+}
+
+export interface TestAppAdmin extends TestAccount {
   secret: string;
   recoveryCodes: string[];
 }
 
-/** Administrateur qui a activé la double vérification. */
-export async function createAdmin(): Promise<TestAdmin> {
-  const admin = await createUnprotectedAdmin();
+/** Administrateur qui utilise une application d'authentification. */
+export async function createAppAdmin(): Promise<TestAppAdmin> {
+  const admin = await createAdmin();
   const { data: setup } = await admin.client.call(setupMfa, { body: { password: PASSWORD } });
   // Code de la période précédente : le code actuel reste libre pour le test
   const enabled = await admin.client.call(enableMfa, { body: { code: totpCode(setup.secret, -1) } });

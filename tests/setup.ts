@@ -31,6 +31,7 @@ vi.mock("@/lib/email", () => {
   const send = () => vi.fn(async () => ({ ok: true }));
   return {
     sendVerificationEmail: send(),
+    sendLoginCodeEmail: send(),
     sendPasswordResetEmail: send(),
     sendEventRejectionEmail: send(),
     sendEventApprovalEmail: send(),

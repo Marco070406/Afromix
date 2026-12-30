@@ -17,8 +17,13 @@ const HTTP_CONFLICT = 409;
 const HTTP_TOO_MANY_REQUESTS = 429;
 const QR_SIZE = 240;
 
-/** Activation en trois étapes : mot de passe, QR code et premier code, puis codes de secours. */
-export function TwoFactorSetup({ onDone }: { onDone: () => void }) {
+interface TwoFactorSetupProps {
+  onDone: () => void;
+  onCancel: () => void;
+}
+
+/** Passage à une application en trois étapes : mot de passe, QR code et premier code, codes de secours. */
+export function TwoFactorSetup({ onDone, onCancel }: TwoFactorSetupProps) {
   const { tr } = useI18n();
   const [password, setPassword] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>();
@@ -28,7 +33,7 @@ export function TwoFactorSetup({ onDone }: { onDone: () => void }) {
     onSuccess: () => setPassword(""),
     onError: (err) => {
       const status = err instanceof ApiError ? err.status : 0;
-      if (status === HTTP_CONFLICT) return onDone(); // déjà activée ailleurs : l'écran du code prend le relais
+      if (status === HTTP_CONFLICT) return onDone(); // déjà activée ailleurs : l'affichage se met à jour
       if (status === HTTP_FORBIDDEN) return toast.error(tr("Mot de passe incorrect.", "Incorrect password."));
       if (status === HTTP_TOO_MANY_REQUESTS) return toast.error(tr("Trop d'essais. Réessayez dans 15 minutes.", "Too many attempts. Try again in 15 minutes."));
       return toast.error(tr("Une erreur est survenue. Réessayez.", "Something went wrong. Please try again."));
@@ -41,11 +46,11 @@ export function TwoFactorSetup({ onDone }: { onDone: () => void }) {
     return (
       <section className="max-w-xl space-y-6">
         <div>
-          <h2 className="text-2xl font-bold text-white">{tr("Protégez l'administration", "Protect administration")}</h2>
+          <h2 className="text-2xl font-bold text-white">{tr("Utiliser une application", "Use an app")}</h2>
           <p className="mt-2 text-pretty text-muted">
             {tr(
-              "Un mot de passe volé ne doit pas suffire pour gérer AfroMix. Installez une application d'authentification sur votre téléphone (Google Authenticator, Microsoft Authenticator, 2FAS…), puis confirmez votre mot de passe.",
-              "A stolen password must not be enough to manage AfroMix. Install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 2FAS…), then confirm your password."
+              "Le code s'affichera sur votre téléphone au lieu d'arriver par e-mail. Installez une application d'authentification sur votre téléphone (Google Authenticator, Microsoft Authenticator, 2FAS…), puis confirmez votre mot de passe.",
+              "The code will show on your phone instead of arriving by email. Install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 2FAS…), then confirm your password."
             )}
           </p>
         </div>
@@ -57,7 +62,10 @@ export function TwoFactorSetup({ onDone }: { onDone: () => void }) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          <Button type="submit" disabled={!password} isLoading={setup.isPending}>{tr("Continuer", "Continue")}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={!password} isLoading={setup.isPending}>{tr("Continuer", "Continue")}</Button>
+            <Button type="button" variant="ghost" onClick={onCancel} disabled={setup.isPending}>{tr("Annuler", "Cancel")}</Button>
+          </div>
         </form>
       </section>
     );
@@ -84,7 +92,10 @@ export function TwoFactorSetup({ onDone }: { onDone: () => void }) {
             <p className="mt-1 break-all font-mono text-sm text-white">{setup.data.secret.match(/.{1,4}/g)?.join(" ")}</p>
           </div>
           <TwoFactorCodeForm
+            method="app"
+            isSetup
             submitLabel={tr("Activer", "Turn on")}
+            onCancel={onCancel}
             onSubmit={async (code) => setRecoveryCodes((await authApi.enableTwoFactor(code)).data.recoveryCodes)}
           />
         </div>

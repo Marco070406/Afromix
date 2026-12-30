@@ -1,5 +1,8 @@
 import { api } from "./client";
 
+/** Second code des administrateurs : reçu par e-mail, ou affiché par leur application */
+export type TwoFactorMethod = "app" | "email";
+
 export interface MeResponse {
   id: string;
   email: string;
@@ -20,7 +23,7 @@ export interface MeResponse {
     avatarUrl: string | null;
   } | null;
   /** Administrateurs seulement. `verified` : double vérification passée pour cette session */
-  twoFactor: { enabled: boolean; verified: boolean } | null;
+  twoFactor: { method: TwoFactorMethod; verified: boolean } | null;
 }
 
 export interface UpdateProfileInput {
@@ -49,7 +52,7 @@ export const authApi = {
   deleteAccount: (password: string) => api.delete<{ deleted: true }>("/auth/me", { password }),
 
   login: (email: string, password: string) =>
-    api.post<{ userId: string; email: string; role: string; twoFactorRequired: boolean }>(
+    api.post<{ userId: string; email: string; role: string; twoFactor: TwoFactorMethod | null }>(
       "/auth/login",
       { email, password }
     ),
@@ -63,14 +66,17 @@ export const authApi = {
 
   /** Valide le code à 6 chiffres reçu par e-mail ; ouvre la session en cas de succès */
   verifyEmail: (email: string, code: string) =>
-    api.post<{ userId: string; role: string; emailVerified: true; twoFactorRequired: boolean }>("/auth/verify-email", { email, code }),
+    api.post<{ userId: string; role: string; emailVerified: true; twoFactor: TwoFactorMethod | null }>("/auth/verify-email", { email, code }),
 
-  /** Prépare la double vérification : QR code à scanner, sans effet avant enableTwoFactor */
+  /** Prépare le passage à une application : QR code à scanner, sans effet avant enableTwoFactor */
   setupTwoFactor: (password: string) => api.post<{ secret: string; qrCode: string }>("/auth/mfa/setup", { password }),
 
   enableTwoFactor: (code: string) => api.post<{ recoveryCodes: string[] }>("/auth/mfa/enable", { code }),
 
-  /** Seconde étape de connexion : code de l'application ou code de secours */
+  /** Envoie un nouveau code de connexion par e-mail */
+  sendTwoFactorCode: () => api.post<{ sent: true }>("/auth/mfa/send"),
+
+  /** Seconde étape de connexion : code reçu par e-mail, de l'application ou de secours */
   verifyTwoFactor: (code: string) => api.post<{ verified: true }>("/auth/mfa/verify", { code }),
 
   disableTwoFactor: (code: string) => api.post<{ disabled: true }>("/auth/mfa/disable", { code }),

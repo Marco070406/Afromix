@@ -1,6 +1,7 @@
 import { verifyToken, setAuthCookies, clearAuthCookies } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ok, unauthorized } from "@/lib/response";
+import { mfaClaim } from "@/services/auth/two-factor";
 import { cookies } from "next/headers";
 
 const COOKIE_NAME_REFRESH = "afromix_refresh";
@@ -31,9 +32,9 @@ export async function POST(): Promise<Response> {
   }
 
   // Issue new tokens (both access and refresh are rotated)
-  // La double vérification reste acquise tant que le téléphone enregistré n'a pas changé
-  const enabledAt = user.twoFactor?.enabledAt;
-  await setAuthCookies(user.id, user.role, enabledAt?.getTime() === payload.mfa ? enabledAt : null);
+  // La double vérification reste acquise tant que la méthode et le téléphone n'ont pas changé
+  const claim = mfaClaim(user.twoFactor?.enabledAt);
+  await setAuthCookies(user.id, user.role, payload.mfa === claim ? claim : undefined);
 
   return ok({ refreshed: true });
 }

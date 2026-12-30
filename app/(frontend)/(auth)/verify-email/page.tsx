@@ -45,8 +45,8 @@ function VerifyEmailContent() {
     setError(null);
     try {
       const { data } = await authApi.verifyEmail(email, code);
-      if (data.twoFactorRequired) {
-        router.push("/two-factor");
+      if (data.twoFactor) {
+        router.push(`/two-factor?method=${data.twoFactor}`);
         return;
       }
       await refresh();

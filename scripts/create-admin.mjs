@@ -1,6 +1,7 @@
 // Crée ou met à jour le compte administrateur.
 // Usage : ADMIN_EMAIL=… ADMIN_PASSWORD=… node scripts/create-admin.mjs
-// Ajouter RESET_TWO_FACTOR=1 si le téléphone et les codes de secours sont perdus.
+// Ajouter RESET_TWO_FACTOR=1 si le téléphone et les codes de secours sont perdus :
+// les codes de connexion arrivent alors par e-mail.
 // Le mot de passe n'est jamais écrit dans le code : un mot de passe versionné
 // donnerait l'accès admin à quiconque lit le dépôt.
 import bcrypt from "bcryptjs";
@@ -36,6 +37,6 @@ const user = await prisma.user.upsert({
 console.log("Admin :", user.id, user.email, user.role);
 if (process.env.RESET_TWO_FACTOR === "1") {
   await prisma.twoFactor.deleteMany({ where: { userId: user.id } });
-  console.log("Double vérification retirée : à réactiver à la prochaine connexion.");
+  console.log("Application retirée : les codes arrivent de nouveau par e-mail.");
 }
 await prisma.$disconnect();

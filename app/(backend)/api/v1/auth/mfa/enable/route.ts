@@ -4,16 +4,18 @@ import { clientIp, limitOrNull } from "@/lib/redis";
 import { badRequest, forbidden, ok, serverError, unauthorized } from "@/lib/response";
 import { twoFactorCodeSchema } from "@/lib/validations/auth";
 import { writeAuditLog } from "@/services/admin";
-import { enableTwoFactor } from "@/services/auth/two-factor";
+import { enableTwoFactor, mfaClaim } from "@/services/auth/two-factor";
 
 /**
  * POST /api/v1/auth/mfa/enable — body : { code }
- * Active la double vérification avec un premier code, puis ouvre les droits d'administration.
+ * Remplace le code par e-mail par celui de l'application, après un premier code juste.
  * Les codes de secours ne sont renvoyés qu'ici, une seule fois.
  */
 export async function POST(request: Request): Promise<Response> {
   const session = await getSession();
   if (!session) return unauthorized();
+  // Code par e-mail déjà saisi : sinon le mot de passe seul suffirait à enregistrer un téléphone
+  if (session.role !== "ADMIN") return forbidden();
 
   const limited = await limitOrNull("mfa-enable", session.sub, 10, 15 * 60);
   if (limited) return limited;
@@ -30,7 +32,7 @@ export async function POST(request: Request): Promise<Response> {
     if (!enabled) return badRequest("Code invalide");
 
     await writeAuditLog(session.sub, "ENABLE_TWO_FACTOR", "USER", session.sub, undefined, clientIp(request.headers));
-    await setAuthCookies(session.sub, user.role, enabled.enabledAt);
+    await setAuthCookies(session.sub, user.role, mfaClaim(enabled.enabledAt));
     return ok({ recoveryCodes: enabled.recoveryCodes });
   } catch (error) {
     console.error("[POST /api/v1/auth/mfa/enable]", error);

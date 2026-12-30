@@ -1,14 +1,14 @@
 import { getSession, setAuthCookies } from "@/lib/auth";
 import { clientIp, limitOrNull } from "@/lib/redis";
-import { badRequest, forbidden, ok, serverError, unauthorized } from "@/lib/response";
+import { badRequest, conflict, forbidden, ok, serverError, unauthorized } from "@/lib/response";
 import { twoFactorCodeSchema } from "@/lib/validations/auth";
 import { writeAuditLog } from "@/services/admin";
-import { checkSecondFactor, removeTwoFactor, SECOND_FACTOR_LIMIT } from "@/services/auth/two-factor";
+import { checkSecondFactor, mfaClaim, removeTwoFactor, SECOND_FACTOR_LIMIT, twoFactorState } from "@/services/auth/two-factor";
 
 /**
  * POST /api/v1/auth/mfa/disable — body : { code }
- * Retire le téléphone enregistré, pour en changer. L'administration se referme
- * jusqu'à l'enregistrement du suivant.
+ * Retire l'application enregistrée : les codes arrivent de nouveau par e-mail.
+ * Les sessions ouvertes sur d'autres appareils perdent leurs droits d'administration.
  */
 export async function POST(request: Request): Promise<Response> {
   const session = await getSession();
@@ -22,10 +22,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return badRequest("Code invalide");
 
   try {
+    if ((await twoFactorState(session.sub)).method !== "app") return conflict("Aucune application enregistrée");
     if (!(await checkSecondFactor(session.sub, parsed.data.code))) return badRequest("Code invalide");
     await removeTwoFactor(session.sub);
     await writeAuditLog(session.sub, "DISABLE_TWO_FACTOR", "USER", session.sub, undefined, clientIp(request.headers));
-    await setAuthCookies(session.sub, session.role);
+    await setAuthCookies(session.sub, session.role, mfaClaim(null));
     return ok({ disabled: true });
   } catch (error) {
     console.error("[POST /api/v1/auth/mfa/disable]", error);

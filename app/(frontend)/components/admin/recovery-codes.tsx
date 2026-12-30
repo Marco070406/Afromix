@@ -31,8 +31,8 @@ export function RecoveryCodes({ codes, onDone }: RecoveryCodesProps) {
         <h2 className="text-2xl font-bold text-white">{tr("Gardez vos codes de secours", "Save your recovery codes")}</h2>
         <p className="mt-2 text-pretty text-muted">
           {tr(
-            "La double vérification est activée. Si vous perdez votre téléphone, un de ces codes remplace celui de l'application. Chacun sert une seule fois, et ils ne seront plus affichés.",
-            "Two-step verification is on. If you lose your phone, one of these codes replaces the app code. Each works once, and they will not be shown again."
+            "Votre application est enregistrée. Si vous perdez votre téléphone, un de ces codes remplace celui de l'application. Chacun sert une seule fois, et ils ne seront plus affichés.",
+            "Your app is registered. If you lose your phone, one of these codes replaces the app code. Each works once, and they will not be shown again."
           )}
         </p>
       </div>
@@ -47,7 +47,7 @@ export function RecoveryCodes({ codes, onDone }: RecoveryCodesProps) {
         <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="h-5 w-5 accent-brand" />
         {tr("J'ai enregistré ces codes hors de mon téléphone", "I saved these codes somewhere other than my phone")}
       </label>
-      <Button onClick={onDone} disabled={!saved}>{tr("Ouvrir l'administration", "Open administration")}</Button>
+      <Button onClick={onDone} disabled={!saved}>{tr("Terminer", "Done")}</Button>
     </section>
   );
 }

@@ -37,11 +37,10 @@ export default function LoginPage() {
 
   const onSubmit = async (data: FormValues) => {
     try {
-      const { role, twoFactorRequired } = await login(data.email, data.password);
-      // Sans page demandée, un administrateur arrive sur l'administration, où la protection s'active
+      const { role, twoFactor } = await login(data.email, data.password);
       const from = safePath(searchParams.get("from"), role === "ADMIN" ? "/admin" : "/");
-      if (twoFactorRequired) {
-        router.push(`/two-factor?from=${encodeURIComponent(from)}`);
+      if (twoFactor) {
+        router.push(`/two-factor?method=${twoFactor}&from=${encodeURIComponent(from)}`);
         return;
       }
       toast.success(tr("Connexion réussie !", "Logged in!"));

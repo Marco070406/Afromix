@@ -3,6 +3,7 @@ import crypto from "crypto";
 import QRCode from "qrcode";
 import { JWT_SECRET } from "@/lib/jwt";
 import { prisma } from "@/lib/prisma";
+import { consumeEmailOtp } from "./tokens";
 import { generateTotpSecret, matchTotp, toBase32, totpUri } from "./totp";
 
 /** Essais de code par compte, communs à la connexion et au changement de téléphone */
@@ -42,10 +43,20 @@ const hashRecoveryCode = (userId: string, code: string) =>
 
 const generateRecoveryCode = () => toBase32(crypto.randomBytes(RECOVERY_CODE_BYTES)).match(/.{4}/g)!.join("-");
 
-/** Date d'activation, ou null si le compte n'a pas de double vérification active. */
-export async function twoFactorEnabledAt(userId: string): Promise<Date | null> {
+export type TwoFactorMethod = "app" | "email";
+
+const EMAIL_CLAIM = 1;
+
+/**
+ * Marque inscrite dans la session après la double vérification. Elle change avec la méthode ou le
+ * téléphone enregistré : les sessions ouvertes auparavant perdent alors leurs droits.
+ */
+export const mfaClaim = (enabledAt: Date | null | undefined): number => enabledAt?.getTime() ?? EMAIL_CLAIM;
+
+/** Méthode d'un administrateur : son application si elle est activée, sinon un code par e-mail. */
+export async function twoFactorState(userId: string): Promise<{ method: TwoFactorMethod; claim: number }> {
   const row = await prisma.twoFactor.findUnique({ where: { userId }, select: { enabledAt: true } });
-  return row?.enabledAt ?? null;
+  return { method: row?.enabledAt ? "app" : "email", claim: mfaClaim(row?.enabledAt) };
 }
 
 export interface TwoFactorSetup {
@@ -96,12 +107,12 @@ export async function enableTwoFactor(userId: string, code: string): Promise<{ r
 
 export type SecondFactor = "code" | "recovery";
 
-/** Contrôle un code de l'application ou un code de secours. Chaque code ne sert qu'une fois. */
+/** Contrôle le code reçu par e-mail, celui de l'application ou un code de secours. Chacun ne sert qu'une fois. */
 export async function checkSecondFactor(userId: string, code: string): Promise<SecondFactor | null> {
   const row = await prisma.twoFactor.findUnique({ where: { userId } });
-  if (!row?.enabledAt) return null;
+  if (!row?.enabledAt) return (await consumeEmailOtp(userId, code, "login")).ok ? "code" : null;
 
-  const step = matchTotp(decryptSecret(userId, row.secret), code.trim());
+  const step = matchTotp(decryptSecret(userId, row.secret), code);
   if (step !== null) {
     const used = await prisma.twoFactor.updateMany({
       where: { userId, enabledAt: row.enabledAt, OR: [{ lastStep: null }, { lastStep: { lt: step } }] },

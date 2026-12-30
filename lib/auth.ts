@@ -16,7 +16,7 @@ const MFA_PENDING_SECONDS = 10 * 60;
 export interface JwtPayload {
   sub: string;   // userId
   role: string;
-  /** Double vérification passée : date d'activation (ms). Absent sinon. */
+  /** Double vérification passée : voir mfaClaim() dans services/auth/two-factor.ts. Absent sinon. */
   mfa?: number;
   iat?: number;
   exp?: number;
@@ -47,9 +47,8 @@ export async function verifyToken(token: string, type: TokenType = "access"): Pr
 
 // ─── Cookie helpers ───────────────────────────────────────────────────────────
 
-/** `mfaEnabledAt` : à fournir seulement si la double vérification a été passée. */
-export async function setAuthCookies(userId: string, role: string, mfaEnabledAt?: Date | null) {
-  const mfa = mfaEnabledAt?.getTime();
+/** `mfa` : à fournir seulement si la double vérification a été passée. */
+export async function setAuthCookies(userId: string, role: string, mfa?: number) {
   const [accessToken, refreshToken] = await Promise.all([
     signAccessToken({ sub: userId, role, mfa }),
     signRefreshToken(userId, mfa),

@@ -49,7 +49,15 @@ export interface SendResult {
 
 // ─── Templates ───────────────────────────────────────────────────────────────
 
-function verifyEmailHtml(displayName: string, code: string): string {
+interface CodeEmail {
+  title: string;
+  intro: string;
+  code: string;
+  ignore: string;
+}
+
+/** Modèle commun des e-mails qui contiennent un code. */
+function codeEmailHtml({ title, intro, code, ignore }: CodeEmail): string {
   return `
 <!DOCTYPE html>
 <html lang="fr">
@@ -65,9 +73,9 @@ function verifyEmailHtml(displayName: string, code: string): string {
         </td></tr>
         <!-- Body -->
         <tr><td style="padding:40px 32px">
-          <h2 style="margin:0 0 16px;color:#fff;font-size:20px">Bienvenue, ${esc(displayName)}</h2>
+          <h2 style="margin:0 0 16px;color:#fff;font-size:20px">${esc(title)}</h2>
           <p style="margin:0 0 24px;color:#a1a1aa;font-size:15px;line-height:1.6">
-            Voici ton code pour confirmer ton adresse email et activer ton compte AfroMix :
+            ${esc(intro)}
           </p>
           <table cellpadding="0" cellspacing="0" width="100%"><tr><td align="center" style="padding:8px 0 28px">
             <div style="display:inline-block;background:#18181b;border:1px solid #3f3f46;border-radius:12px;padding:18px 28px;font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace;font-size:34px;font-weight:700;letter-spacing:10px;color:#fff">
@@ -82,7 +90,7 @@ function verifyEmailHtml(displayName: string, code: string): string {
         <!-- Footer -->
         <tr><td style="border-top:1px solid #222;padding:24px 32px;text-align:center">
           <p style="margin:0;color:#52525b;font-size:12px">
-            Si tu n'as pas créé de compte AfroMix, ignore cet email.
+            ${esc(ignore)}
           </p>
         </td></tr>
       </table>
@@ -90,6 +98,15 @@ function verifyEmailHtml(displayName: string, code: string): string {
   </table>
 </body>
 </html>`;
+}
+
+function verifyEmailHtml(displayName: string, code: string): string {
+  return codeEmailHtml({
+    title: `Bienvenue, ${displayName}`,
+    intro: "Voici ton code pour confirmer ton adresse email et activer ton compte AfroMix :",
+    code,
+    ignore: "Si tu n'as pas créé de compte AfroMix, ignore cet email.",
+  });
 }
 
 function resetPasswordHtml(displayName: string, resetUrl: string): string {
@@ -214,6 +231,21 @@ export async function sendVerificationEmail(
     verifyEmailHtml(displayName, code),
     "Verification email"
   );
+}
+
+/** Second code demandé à un administrateur après son mot de passe. */
+export async function sendLoginCodeEmail(to: string, code: string): Promise<SendResult> {
+  if (process.env.NODE_ENV !== "production" && !process.env.SMTP_USER && !process.env.RESEND_API_KEY) {
+    return devFallback(`Code de connexion pour ${to} : ${code}`);
+  }
+
+  const html = codeEmailHtml({
+    title: "Connexion à l'administration",
+    intro: "Voici ton code pour terminer ta connexion à AfroMix :",
+    code,
+    ignore: "Si tu n'as pas essayé de te connecter, quelqu'un connaît ton mot de passe : change-le tout de suite.",
+  });
+  return sendMail(to, `${code} est ton code de connexion AfroMix`, html, "login code");
 }
 
 export async function sendPasswordResetEmail(

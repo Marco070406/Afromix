@@ -60,10 +60,10 @@ export async function GET(): Promise<Response> {
     emailVerified: !!user.emailVerified,
     profile: user.profile,
     artistProfile: user.artistProfile,
-    // Administrateurs seulement : l'écran d'administration demande l'activation ou le code
+    // Administrateurs seulement : l'écran d'administration demande le code s'il manque
     twoFactor:
       user.role === "ADMIN"
-        ? { enabled: !!user.twoFactor?.enabledAt, verified: session.role === "ADMIN" }
+        ? { method: user.twoFactor?.enabledAt ? "app" : "email", verified: session.role === "ADMIN" }
         : null,
   });
 }
