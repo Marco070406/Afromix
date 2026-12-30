@@ -5,7 +5,7 @@ import { notifyFollowersNewTrack } from "@/services/notifications";
 import type { CreateTrackInput, UpdateTrackInput, TrackQuery } from "@/lib/validations/track";
 import type { TrackDetail, TrackSummary, PaginatedResponse } from "@/types/api";
 import { activeArtist, publicContent } from "@/lib/selectors";
-import { deleteUnusedAudio, deleteUnusedFiles } from "@/services/files";
+import { deleteUnusedAudio, deleteUnusedFiles, saveHidingAudio } from "@/services/files";
 import { assertStatusChangeAllowed } from "@/services/moderation";
 
 const CACHE_TTL = 60;
@@ -158,7 +158,7 @@ export async function updateTrack(
   }
   assertStatusChangeAllowed(existing.status, input.status, isAdmin);
 
-  const track = await prisma.track.update({
+  const track = await saveHidingAudio(existing, input.status, (audio) => prisma.track.update({
     where: { id },
     data: {
       ...(input.title != null && { title: input.title }),
@@ -178,12 +178,13 @@ export async function updateTrack(
       ...(input.status === "PUBLISHED" && !existing.publishedAt && {
         publishedAt: new Date(),
       }),
+      ...audio,
     },
     include: {
       artist: { select: artistSelect },
       album: { select: { id: true, slug: true, title: true, coverUrl: true } },
     },
-  });
+  }));
 
   await cacheDel(`tracks:detail:${track.slug}`);
 

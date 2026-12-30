@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { saveHidingAudio } from "@/services/files";
 import { cacheDel } from "@/lib/redis";
 import { Prisma } from "@prisma/client";
 import { reportTargetKey, resolveReportTargets } from "./report-targets";
@@ -102,26 +103,29 @@ export async function setContentStatus(
   if (contentType === "mix") {
     const item = await prisma.mix.findUnique({
       where: { id: contentId },
-      select: { status: true, slug: true },
+      select: { status: true, slug: true, audioUrl: true },
     });
     if (!item) throw Object.assign(new Error("Mix not found"), { status: 404 });
     previousStatus = item.status;
-    await prisma.mix.update({
+    await saveHidingAudio(item, status, (audio) => prisma.mix.update({
       where: { id: contentId },
       data: {
         status,
         ...(status === "PUBLISHED" && !item ? { publishedAt: new Date() } : {}),
+        ...audio,
       },
-    });
+    }));
     await cacheDel(`mixes:detail:${item.slug}`);
   } else if (contentType === "track") {
     const item = await prisma.track.findUnique({
       where: { id: contentId },
-      select: { status: true, slug: true },
+      select: { status: true, slug: true, audioUrl: true },
     });
     if (!item) throw Object.assign(new Error("Track not found"), { status: 404 });
     previousStatus = item.status;
-    await prisma.track.update({ where: { id: contentId }, data: { status } });
+    await saveHidingAudio(item, status, (audio) =>
+      prisma.track.update({ where: { id: contentId }, data: { status, ...audio } })
+    );
     await cacheDel(`tracks:detail:${item.slug}`);
   } else {
     const item = await prisma.album.findUnique({

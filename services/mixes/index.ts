@@ -4,7 +4,7 @@ import { activeArtist, activeArtistFrom, artistSelect, matchesSubGenre } from "@
 import { notifyFollowersNewMix } from "@/services/notifications";
 import type { CreateMixInput, UpdateMixInput, MixQuery } from "@/lib/validations/mix";
 import type { MixDetail, MixSummary, PaginatedResponse } from "@/types/api";
-import { deleteUnusedAudio, deleteUnusedFiles } from "@/services/files";
+import { deleteUnusedAudio, deleteUnusedFiles, saveHidingAudio } from "@/services/files";
 import { assertStatusChangeAllowed } from "@/services/moderation";
 
 // ─── Selectors ────────────────────────────────────────────────────────────────
@@ -202,7 +202,7 @@ export async function updateMix(
     );
   }
 
-  const mix = await prisma.mix.update({
+  const mix = await saveHidingAudio(existing, input.status, (audio) => prisma.mix.update({
     where: { id },
     data: {
       ...(input.title != null && { title: input.title }),
@@ -218,6 +218,7 @@ export async function updateMix(
       ...(input.status === "PUBLISHED" && !existing.publishedAt && {
         publishedAt: new Date(),
       }),
+      ...audio,
     },
     include: {
       artist: { select: artistSelect },
@@ -226,7 +227,7 @@ export async function updateMix(
         include: { track: { select: trackSelect } },
       },
     },
-  });
+  }));
 
   await cacheDel(`mixes:detail:${mix.slug}`);
   await cacheDelPattern("mixes:list:*");

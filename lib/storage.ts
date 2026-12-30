@@ -1,12 +1,13 @@
 import {
   S3Client,
   PutObjectCommand,
+  CopyObjectCommand,
   DeleteObjectCommand,
   HeadObjectCommand,
   type PutObjectCommandInput,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { del as blobDelete, head as blobHead, issueSignedToken, presignUrl, put as blobPut } from "@vercel/blob";
+import { copy as blobCopy, del as blobDelete, head as blobHead, issueSignedToken, presignUrl, put as blobPut } from "@vercel/blob";
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
@@ -326,8 +327,9 @@ export async function deleteObject(key: string): Promise<void> {
   if (isBlobConfigured()) {
     try {
       await blobDelete(blobUrl(key));
-    } catch {
-      // Ignore si le fichier n'existe pas
+    } catch (err) {
+      // Un fichier absent ne lève pas d'erreur : ici, il est peut-être encore en ligne
+      console.error("[storage] suppression impossible", err);
     }
     return;
   }
@@ -343,8 +345,8 @@ export async function deleteObject(key: string): Promise<void> {
   }
   try {
     await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
-  } catch {
-    // Ignore les erreurs "not found"
+  } catch (err) {
+    console.error("[storage] suppression impossible", err);
   }
 }
 
@@ -368,6 +370,34 @@ export async function deleteStoredUrl(url: string | null | undefined): Promise<v
   if (!url) return;
   const key = keyFromUrl(url);
   if (key) await deleteObject(key);
+}
+
+// ─── Changement d'adresse ─────────────────────────────────────────────────────
+
+async function copyObject(from: string, to: string): Promise<void> {
+  if (isBlobConfigured()) {
+    await blobCopy(blobUrl(from), to, { access: "public", addRandomSuffix: false, cacheControlMaxAge: 31536000 });
+    return;
+  }
+  if (!isS3Configured()) {
+    const localPath = (key: string) => path.join(process.cwd(), "public", "uploads", key);
+    await fs.mkdir(path.dirname(localPath(to)), { recursive: true });
+    await fs.copyFile(localPath(from), localPath(to));
+    return;
+  }
+  await s3.send(new CopyObjectCommand({ Bucket: BUCKET, CopySource: `${BUCKET}/${from}`, Key: to }));
+}
+
+/**
+ * Copie un fichier hébergé chez nous vers une nouvelle adresse aléatoire.
+ * Renvoie null pour une adresse externe. L'original reste en place.
+ */
+export async function copyToNewAddress(url: string): Promise<{ key: string; url: string } | null> {
+  const from = keyFromUrl(url);
+  if (!from) return null;
+  const to = generateKey(from.split("/")[0] as StorageFolder, from);
+  await copyObject(from, to);
+  return { key: to, url: cdnUrl(to) };
 }
 
 // ─── Vérification d'existence ─────────────────────────────────────────────────
