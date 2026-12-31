@@ -93,11 +93,6 @@ html[data-player="on"] { --player-h: calc(4rem + 2px); }
   a, button { transition: color 180ms, background-color 180ms, border-color 180ms, opacity 180ms, transform 180ms; }
   button:not(:disabled), [role="button"] { cursor: pointer; }
   ::placeholder { color: var(--color-subtle); opacity: 1; }
-
-  select {
-    background-color: var(--color-surface-2);
-    color: var(--text);
-  }
 }
 
 /* Titres d'affiche : très condensés, très gras */
@@ -226,7 +221,7 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
 
 /* ── Focus visible ────────────────────────── */
 :focus-visible { outline: 2px solid #C084FC; outline-offset: 2px; }
-:is(input:not([type="range"], [type="checkbox"], [type="radio"]), textarea, select):focus-visible {
+:is(input:not([type="range"], [type="checkbox"], [type="radio"]), textarea):focus-visible {
   outline: none;
   border-color: var(--color-brand);
   box-shadow: 0 0 0 3px rgb(168 85 247 / 0.35);

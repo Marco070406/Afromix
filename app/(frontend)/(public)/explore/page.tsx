@@ -206,16 +206,23 @@ function ExploreContent() {
             className="h-12 text-base"
           />
         </div>
-        <Select value={country} onChange={(e) => setCountry(e.target.value)} aria-label={tr("Pays", "Country")} className="h-12">
-          <option value="">{tr("Tous les pays", "All countries")}</option>
-          {COUNTRIES.map((code) => <option key={code} value={code}>{countryName(code, language)}</option>)}
-        </Select>
-        <Select value={city} onChange={(e) => setCity(e.target.value)} aria-label={tr("Ville", "City")} className="h-12">
-          <option value="">{tr("Toutes les villes", "All cities")}</option>
-          {cities.map((c) => (
-            <option key={c.city} value={c.city}>{country ? c.city : `${c.city} (${countryName(c.countryCode, language)})`}</option>
-          ))}
-        </Select>
+        <Select
+          value={country}
+          onValueChange={setCountry}
+          aria-label={tr("Pays", "Country")}
+          className="h-12"
+          options={[{ value: "", label: tr("Tous les pays", "All countries") }, ...COUNTRIES.map((code) => ({ value: code, label: countryName(code, language) }))]}
+        />
+        <Select
+          value={city}
+          onValueChange={setCity}
+          aria-label={tr("Ville", "City")}
+          className="h-12"
+          options={[
+            { value: "", label: tr("Toutes les villes", "All cities") },
+            ...cities.map((c) => ({ value: c.city, label: country ? c.city : `${c.city} (${countryName(c.countryCode, language)})` })),
+          ]}
+        />
       </div>
 
       <ChipRow label="Genre" className="mt-4">

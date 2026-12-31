@@ -279,12 +279,14 @@ export function CreateEventModal({ isOpen, onClose }: CreateEventModalProps) {
         </div>
 
         {isAdmin && (
-          <Select label={tr("DJ associé (facultatif)", "Linked DJ (optional)")} value={selectedArtistId} onChange={(e) => setSelectedArtistId(e.target.value)}>
-            <option value="">{tr("Aucun, événement AfroMix", "None, AfroMix event")}</option>
-            {artists.map((art) => (
-              <option key={art.id} value={art.id}>{art.stageName} {art.country ? `(${art.country})` : ""}</option>
-            ))}
-          </Select>
+          <Select
+            label={tr("DJ associé (facultatif)", "Linked DJ (optional)")}
+            value={selectedArtistId} onValueChange={setSelectedArtistId}
+            options={[
+              { value: "", label: tr("Aucun, événement AfroMix", "None, AfroMix event") },
+              ...artists.map((art) => ({ value: art.id, label: art.country ? `${art.stageName} (${art.country})` : art.stageName })),
+            ]}
+          />
         )}
         <Textarea
           label={tr("Description", "Description")}

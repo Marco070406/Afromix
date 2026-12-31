@@ -1,6 +1,6 @@
 "use client";
 
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -84,18 +84,47 @@ export function StepDetails({ draft, onDone, title, submitLabel }: StepDetailsPr
           {...register("description")}
         />
         <div className={cn("grid gap-5", subGenres.length > 0 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
-          <Select label={tr("Genre", "Genre")} error={errors.genre?.message} {...register("genre", { onChange: () => setValue("subGenre", "") })}>
-            {Object.keys(GENRE_LABELS).map((id) => <option key={id} value={id}>{genreLabel(id, language)}</option>)}
-          </Select>
+          <Controller
+            control={control}
+            name="genre"
+            render={({ field: { onChange, ...field } }) => (
+              <Select
+                {...field}
+                label={tr("Genre", "Genre")}
+                error={errors.genre?.message}
+                onValueChange={(genre) => { onChange(genre); setValue("subGenre", ""); }}
+                options={Object.keys(GENRE_LABELS).map((id) => ({ value: id, label: genreLabel(id, language) }))}
+              />
+            )}
+          />
           {subGenres.length > 0 && (
-            <Select label={tr("Sous-genre", "Sub-genre")} {...register("subGenre")}>
-              <option value="">{tr("Non précisé", "Not specified")}</option>
-              {subGenres.map((name) => <option key={name} value={name}>{name}</option>)}
-            </Select>
+            <Controller
+              control={control}
+              name="subGenre"
+              render={({ field: { onChange, value, ...field } }) => (
+                <Select
+                  {...field}
+                  value={value ?? ""}
+                  label={tr("Sous-genre", "Sub-genre")}
+                  onValueChange={onChange}
+                  options={[{ value: "", label: tr("Non précisé", "Not specified") }, ...subGenres.map((name) => ({ value: name, label: name }))]}
+                />
+              )}
+            />
           )}
-          <Select label={tr("Type de set", "Type of set")} error={errors.mixType?.message} {...register("mixType")}>
-            {Object.entries(MIX_TYPE_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </Select>
+          <Controller
+            control={control}
+            name="mixType"
+            render={({ field: { onChange, ...field } }) => (
+              <Select
+                {...field}
+                label={tr("Type de set", "Type of set")}
+                error={errors.mixType?.message}
+                onValueChange={onChange}
+                options={Object.entries(MIX_TYPE_LABELS).map(([id, label]) => ({ value: id, label }))}
+              />
+            )}
+          />
         </div>
         <Input label={tr("Mots-clés, séparés par des virgules (facultatif)", "Tags, separated by commas (optional)")} placeholder="afrobeats, club, live, accra" error={errors.tags?.message} {...register("tags")} />
       </div>

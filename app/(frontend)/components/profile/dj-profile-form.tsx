@@ -107,10 +107,12 @@ export function DjIdentityForm({ form, onChange, onSubmit, saving }: DjFormProps
             placeholder={tr("Votre style, vos influences, vos résidences…", "Your style, influences, residencies…")}
           />
           <div className="grid gap-5 sm:grid-cols-2">
-            <Select label={tr("Pays", "Country")} value={form.country} onChange={(e) => onChange({ country: e.target.value })}>
-              <option value="">{tr("Choisir un pays", "Choose a country")}</option>
-              {COUNTRY_CODES.map((code) => <option key={code} value={code}>{countryName(code, language)}</option>)}
-            </Select>
+            <Select
+              label={tr("Pays", "Country")}
+              value={form.country}
+              onValueChange={(country) => onChange({ country })}
+              options={[{ value: "", label: tr("Choisir un pays", "Choose a country") }, ...COUNTRY_CODES.map((code) => ({ value: code, label: countryName(code, language) }))]}
+            />
             <Input label={tr("Ville", "City")} value={form.city} onChange={(e) => onChange({ city: e.target.value })} placeholder="Lomé" />
           </div>
         </div>

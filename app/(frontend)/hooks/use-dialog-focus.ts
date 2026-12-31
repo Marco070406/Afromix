@@ -44,6 +44,8 @@ export function useDialogFocus<T extends HTMLElement>(isOpen: boolean, onClose: 
     if (!dialog.contains(opener)) dialog.focus({ preventScroll: true });
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // Touche déjà traitée par une liste déroulante ouverte dans la fenêtre
+      if (e.defaultPrevented) return;
       if (openDialogs[openDialogs.length - 1] !== dialog) return;
       if (e.key === "Escape") closeRef.current();
       else if (e.key === "Tab") keepFocusInside(dialog, e);

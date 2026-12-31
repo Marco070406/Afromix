@@ -47,10 +47,12 @@ export default function ArtistsPage() {
         description={tr("Suivez ceux qui vous font danser, ou contactez-les pour votre soirée.", "Follow the ones who make you dance, or book them for your night.")}
         actions={
           <div className="w-full sm:w-56">
-            <Select value={country} onChange={(e) => setCountry(e.target.value)} aria-label={tr("Pays", "Country")}>
-              <option value="">{tr("Tous les pays", "All countries")}</option>
-              {COUNTRIES.map((c) => <option key={c} value={c}>{countryName(c, language)}</option>)}
-            </Select>
+            <Select
+              value={country}
+              onValueChange={setCountry}
+              aria-label={tr("Pays", "Country")}
+              options={[{ value: "", label: tr("Tous les pays", "All countries") }, ...COUNTRIES.map((c) => ({ value: c, label: countryName(c, language) }))]}
+            />
           </div>
         }
       />
