@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { httpUrl, imageUrl } from "@/lib/validations/common";
 import { deleteUnusedFiles } from "@/services/files";
+import { refuseInvalidFiles } from "@/services/uploads";
 
 const updateProfileSchema = z.object({
   displayName: z.string().min(2, "Le nom doit comporter au moins 2 caractères").max(60).optional(),
@@ -82,6 +83,8 @@ export async function PATCH(req: Request): Promise<Response> {
   const { displayName, bio, avatarUrl, country, city, website } = parsed.data;
 
   try {
+    const refused = await refuseInvalidFiles(avatarUrl);
+    if (refused) return refused;
     const previous =
       avatarUrl !== undefined
         ? await prisma.profile.findUnique({ where: { userId: session.sub }, select: { avatarUrl: true } })

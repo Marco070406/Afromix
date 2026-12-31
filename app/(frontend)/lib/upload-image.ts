@@ -12,6 +12,10 @@ type ImageFolder = "avatars" | "banners" | "events";
 /** Message lisible à afficher dans un toast, en français ou en anglais. */
 export function uploadErrorMessage(err: unknown, tr: Tr): string {
   if (err instanceof ApiError && err.status === 503) return err.message;
+  // Le serveur a lu le fichier : son contenu n'est pas une image
+  if (err instanceof ApiError && err.status === 422) {
+    return tr("Ce fichier n'est pas une vraie image JPEG, PNG ou WebP.", "This file is not a real JPEG, PNG or WebP image.");
+  }
   if (err instanceof Error && err.message === "image-type") {
     return tr("Format JPEG, PNG ou WebP requis", "JPEG, PNG or WebP required");
   }

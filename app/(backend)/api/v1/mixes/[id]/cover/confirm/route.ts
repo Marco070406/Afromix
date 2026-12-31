@@ -1,4 +1,4 @@
-import { cdnUrl, isStorageConfigured, objectExists } from "@/lib/storage";
+import { cdnUrl, isStorageConfigured } from "@/lib/storage";
 import { deleteUnusedFiles } from "@/services/files";
 import { getSession } from "@/lib/auth";
 import { cacheDel, cacheDelPattern } from "@/lib/redis";
@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { ok, badRequest, unauthorized, forbidden, notFound, serverError } from "@/lib/response";
 import { z } from "zod";
 import { storageKey } from "@/lib/validations/upload";
+import { refuseInvalidFiles } from "@/services/uploads";
 
 const confirmSchema = z.object({
   key: storageKey("covers"),
@@ -45,7 +46,8 @@ export async function POST(
   }
 
   try {
-    if (!(await objectExists(parsed.data.key))) return badRequest("Fichier introuvable : relancez l'envoi.");
+    const refused = await refuseInvalidFiles(cdnUrl(parsed.data.key));
+    if (refused) return refused;
     const coverUrl = cdnUrl(parsed.data.key);
     await prisma.mix.update({
       where: { id: mix.id },

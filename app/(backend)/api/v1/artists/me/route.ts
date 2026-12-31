@@ -3,6 +3,7 @@ import { updateArtistProfileSchema } from "@/lib/validations/user";
 import { ok, badRequest, unauthorized, notFound, serverError } from "@/lib/response";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { refuseInvalidFiles } from "@/services/uploads";
 
 // GET /api/v1/artists/me — Récupère le profil artiste complet de l'utilisateur connecté
 export async function GET(): Promise<Response> {
@@ -44,6 +45,8 @@ export async function PATCH(request: Request): Promise<Response> {
   }
 
   try {
+    const refused = await refuseInvalidFiles(parsed.data.avatarUrl, parsed.data.bannerUrl);
+    if (refused) return refused;
     const updated = await updateArtistProfile(ownProfile.id, parsed.data);
     return ok(updated);
   } catch (err) {

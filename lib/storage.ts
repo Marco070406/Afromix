@@ -3,11 +3,11 @@ import {
   PutObjectCommand,
   CopyObjectCommand,
   DeleteObjectCommand,
-  HeadObjectCommand,
+  GetObjectCommand,
   type PutObjectCommandInput,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { copy as blobCopy, del as blobDelete, head as blobHead, issueSignedToken, presignUrl, put as blobPut } from "@vercel/blob";
+import { copy as blobCopy, del as blobDelete, issueSignedToken, presignUrl, put as blobPut } from "@vercel/blob";
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
@@ -353,16 +353,31 @@ export async function deleteObject(key: string): Promise<void> {
 /** Forme exacte des clés de generateKey() : ni « ./ », ni « ?x », qui désigneraient un autre fichier. */
 const GENERATED_KEY = /^[a-z]+\/\d{4}\/\d{2}\/[a-f0-9]{32}\.[a-z0-9]+$/;
 
+/** Début des adresses publiques de nos fichiers. */
+function publicBase(): string {
+  if (isS3Configured()) return CDN_BASE.replace(/\/$/, "");
+  return isBlobConfigured() ? blobBaseUrl() : "/uploads";
+}
+
 /** Clé d'un fichier hébergé chez nous, ou null pour une image externe (données de démo…). */
 function keyFromUrl(url: string): string | null {
-  const base = isS3Configured()
-    ? CDN_BASE.replace(/\/$/, "")
-    : isBlobConfigured()
-      ? blobBaseUrl()
-      : "/uploads";
+  const base = publicBase();
   if (!url.startsWith(`${base}/`)) return null;
   const key = url.slice(base.length + 1);
   return GENERATED_KEY.test(key) ? key : null;
+}
+
+/**
+ * Situe une adresse. « invalid » : elle mène à notre stockage sous une forme déguisée
+ * (« ?x », « /./ », majuscules…), qui échapperait au contrôle et à la suppression.
+ */
+export function locateStoredFile(url: string): { key: string } | "external" | "invalid" {
+  const key = keyFromUrl(url);
+  if (key) return { key };
+  const localOrigin = "http://afromix.local"; // complète les adresses locales « /uploads/… »
+  const base = new URL(`${publicBase()}/`, localOrigin);
+  const target = new URL(url, localOrigin);
+  return target.hostname === base.hostname && target.pathname.startsWith(base.pathname) ? "invalid" : "external";
 }
 
 /** Supprime le fichier derrière une URL enregistrée, s'il nous appartient. Évite de remplir le quota. */
@@ -400,31 +415,60 @@ export async function copyToNewAddress(url: string): Promise<{ key: string; url:
   return { key: to, url: cdnUrl(to) };
 }
 
-// ─── Vérification d'existence ─────────────────────────────────────────────────
+// ─── Lecture du début d'un fichier ────────────────────────────────────────────
 
-export async function objectExists(key: string): Promise<boolean> {
-  if (isBlobConfigured()) {
-    try {
-      await blobHead(blobUrl(key));
-      return true;
-    } catch {
-      return false;
-    }
+/** Lit au plus `maxBytes` octets, puis coupe la réception : un serveur peut ignorer « Range ». */
+async function readAtMost(response: Response, maxBytes: number): Promise<Uint8Array> {
+  const reader = response.body?.getReader();
+  if (!reader) return new Uint8Array();
+  let bytes = Buffer.alloc(0);
+  while (bytes.length < maxBytes) {
+    const { done, value } = await reader.read();
+    if (done) return bytes;
+    bytes = Buffer.concat([bytes, value]);
   }
-  if (!isS3Configured()) {
-    try {
-      const cleanKey = path.normalize(key).replace(/^(\.\.[\/\\])+/, "");
-      const filePath = path.join(process.cwd(), "public", "uploads", cleanKey);
-      await fs.access(filePath);
-      return true;
-    } catch {
-      return false;
-    }
-  }
+  await reader.cancel();
+  return bytes.subarray(0, maxBytes);
+}
+
+async function readBlobStart(key: string, maxBytes: number): Promise<Uint8Array | null> {
+  const response = await fetch(blobUrl(key), { headers: { Range: `bytes=0-${maxBytes - 1}` }, cache: "no-store" });
+  if (response.status === 404) return null;
+  if (response.status === 416) return new Uint8Array(); // fichier vide
+  if (!response.ok) throw new Error(`Lecture du fichier impossible (${response.status}).`);
+  return readAtMost(response, maxBytes);
+}
+
+async function readLocalStart(key: string, maxBytes: number): Promise<Uint8Array | null> {
   try {
-    await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: key }));
-    return true;
-  } catch {
-    return false;
+    const file = await fs.open(path.join(process.cwd(), "public", "uploads", key));
+    try {
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(maxBytes), 0, maxBytes, 0);
+      return buffer.subarray(0, bytesRead);
+    } finally {
+      await file.close();
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
   }
+}
+
+async function readS3Start(key: string, maxBytes: number): Promise<Uint8Array | null> {
+  try {
+    const range = `bytes=0-${maxBytes - 1}`;
+    const { Body } = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key, Range: range }));
+    return Body ? await Body.transformToByteArray() : new Uint8Array();
+  } catch (err) {
+    const { name } = err as Error;
+    if (name === "NoSuchKey") return null;
+    if (name === "InvalidRange") return new Uint8Array(); // fichier vide
+    throw err;
+  }
+}
+
+/** Premiers octets d'un fichier stocké, ou null s'il n'existe pas. */
+export async function readObjectStart(key: string, maxBytes: number): Promise<Uint8Array | null> {
+  if (isBlobConfigured()) return readBlobStart(key, maxBytes);
+  return isS3Configured() ? readS3Start(key, maxBytes) : readLocalStart(key, maxBytes);
 }

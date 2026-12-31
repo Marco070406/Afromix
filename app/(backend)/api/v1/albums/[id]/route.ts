@@ -3,6 +3,7 @@ import { updateAlbumSchema } from "@/lib/validations/album";
 import { ok, badRequest, unauthorized, forbidden, notFound, noContent, serverError } from "@/lib/response";
 import { canViewContent, getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { refuseInvalidFiles } from "@/services/uploads";
 
 // GET /api/v1/albums/[id]  — [id] is the slug
 export async function GET(
@@ -45,6 +46,8 @@ export async function PATCH(
   }
 
   try {
+    const refused = await refuseInvalidFiles(parsed.data.coverUrl);
+    if (refused) return refused;
     const album = await updateAlbum(
       id,
       artistProfile?.id ?? "",

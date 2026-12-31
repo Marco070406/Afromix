@@ -8,6 +8,7 @@ import {
 import { updatePlaylistSchema } from "@/lib/validations/playlist";
 import { ok, badRequest, unauthorized, notFound, noContent, serverError } from "@/lib/response";
 import { getSession } from "@/lib/auth";
+import { refuseInvalidFiles } from "@/services/uploads";
 
 // GET /api/v1/playlists/[id] — détail avec tous les items
 export async function GET(
@@ -49,6 +50,8 @@ export async function PATCH(
   }
 
   try {
+    const refused = await refuseInvalidFiles(parsed.data.coverUrl);
+    if (refused) return refused;
     const playlist = await updatePlaylist(id, session.sub, parsed.data);
     return ok(serializePlaylist(playlist, session.sub));
   } catch (err) {

@@ -1,10 +1,11 @@
-import { cdnUrl, isStorageConfigured, objectExists } from "@/lib/storage";
+import { cdnUrl, isStorageConfigured } from "@/lib/storage";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ok, badRequest, unauthorized, forbidden, notFound, serverError } from "@/lib/response";
 import { z } from "zod";
 import { storageKey } from "@/lib/validations/upload";
 import { deleteUnusedAudio } from "@/services/files";
+import { refuseInvalidFiles } from "@/services/uploads";
 
 const confirmSchema = z.object({
   key: storageKey("mixes"),
@@ -55,7 +56,8 @@ export async function POST(
   const { key, durationSec, waveform } = parsed.data;
 
   try {
-    if (!(await objectExists(key))) return badRequest("Fichier introuvable : relancez l'envoi.");
+    const refused = await refuseInvalidFiles(cdnUrl(key));
+    if (refused) return refused;
 
     const audioUrl = cdnUrl(key);
 

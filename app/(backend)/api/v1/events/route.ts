@@ -8,6 +8,7 @@ import type { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { httpUrl, imageUrl } from "@/lib/validations/common";
 import { EVENT_DEFAULT_DURATION_MS } from "@/lib/event-time";
+import { refuseInvalidFiles } from "@/services/uploads";
 
 /** Même règle que isPastEvent() : la fin annoncée, sinon le début plus une nuit. */
 function periodFilter(when: string | null): Prisma.EventWhereInput {
@@ -161,6 +162,8 @@ export async function POST(request: NextRequest): Promise<Response> {
     // Si créé par le DJ -> PENDING (doit être validé par un admin)
     const eventStatus = session.role === "ADMIN" ? "APPROVED" : "PENDING";
 
+    const refused = await refuseInvalidFiles(data.coverUrl);
+    if (refused) return refused;
     const event = await prisma.event.create({
       data: {
         title: data.title,

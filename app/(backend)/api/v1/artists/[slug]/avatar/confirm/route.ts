@@ -4,7 +4,7 @@
  * persister l'URL CDN comme avatarUrl sur le profil artiste.
  */
 
-import { cdnUrl, objectExists } from "@/lib/storage";
+import { cdnUrl } from "@/lib/storage";
 import { deleteUnusedFiles } from "@/services/files";
 import { updateArtistProfile } from "@/services/users";
 import { getSession } from "@/lib/auth";
@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { ok, badRequest, unauthorized, forbidden, notFound, serverError } from "@/lib/response";
 import { z } from "zod";
 import { storageKey } from "@/lib/validations/upload";
+import { refuseInvalidFiles } from "@/services/uploads";
 
 const confirmSchema = z.object({
   key: storageKey("avatars"),
@@ -49,7 +50,8 @@ export async function POST(
   }
 
   try {
-    if (!(await objectExists(parsed.data.key))) return badRequest("Fichier introuvable : relancez l'envoi.");
+    const refused = await refuseInvalidFiles(cdnUrl(parsed.data.key));
+    if (refused) return refused;
     const previous = await prisma.artistProfile.findUnique({ where: { id: target.id }, select: { avatarUrl: true } });
     const avatarUrl = cdnUrl(parsed.data.key);
     const artist = await updateArtistProfile(target.id, { avatarUrl });

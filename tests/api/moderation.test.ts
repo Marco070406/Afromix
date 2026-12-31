@@ -10,6 +10,7 @@ import { POST as report } from "@/app/(backend)/api/v1/reports/route";
 import { prisma } from "@/lib/prisma";
 import { TestClient } from "../helpers/client";
 import { createAdmin, createDj, createListener, createPublishedMix } from "../helpers/factories";
+import { MP3 } from "../helpers/files";
 
 const reportBody = (targetId: string) => ({ targetType: "MIX", targetId, reason: "COPYRIGHT" });
 const statusOf = async (id: string) => (await prisma.mix.findUnique({ where: { id } }))?.status;
@@ -62,8 +63,8 @@ describe("signalement", () => {
     // Envoyer un nouvel audio ne doit pas non plus lever la sanction
     const { data } = await dj.client.call(requestUpload, { params, body: { contentType: "audio/mpeg" } });
     if (data?.key) {
-      await dj.client.call(uploadFile, { query: { key: data.key }, body: new Uint8Array([1]), headers: { "content-type": "audio/mpeg" } });
-      await dj.client.call(confirmAudio, { params, body: { key: data.key } });
+      await dj.client.call(uploadFile, { query: { key: data.key }, body: MP3, headers: { "content-type": "audio/mpeg" } });
+      expect((await dj.client.call(confirmAudio, { params, body: { key: data.key } })).status).toBe(200);
     }
     expect(await statusOf(mix.id)).toBe("REMOVED");
   });

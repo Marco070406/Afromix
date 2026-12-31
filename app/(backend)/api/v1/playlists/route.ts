@@ -4,6 +4,7 @@ import { createPlaylistSchema, playlistQuerySchema } from "@/lib/validations/pla
 import { ok, created, badRequest, unauthorized, serverError } from "@/lib/response";
 import { getSession } from "@/lib/auth";
 import type { NextRequest } from "next/server";
+import { refuseInvalidFiles } from "@/services/uploads";
 
 // GET /api/v1/playlists
 // Paramètres : ?userId=<id>&page=1&pageSize=20&isPublic=true
@@ -55,6 +56,8 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
+    const refused = await refuseInvalidFiles(parsed.data.coverUrl);
+    if (refused) return refused;
     const playlist = await createPlaylist(session.sub, parsed.data);
     return created(serializePlaylist(playlist, session.sub));
   } catch (err) {

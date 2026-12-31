@@ -22,6 +22,15 @@ export interface AudioUpload {
   upload: (mixId: string) => Promise<void>;
 }
 
+function audioErrorMessage(err: unknown, tr: (fr: string, en: string) => string): string {
+  if (err instanceof ApiError && err.status === 503) return err.message;
+  // Le serveur a lu le fichier : son contenu n'est pas du son
+  if (err instanceof ApiError && err.status === 422) {
+    return tr("Ce fichier n'est pas un vrai fichier MP3, WAV, AIFF, FLAC ou OGG.", "This file is not a real MP3, WAV, AIFF, FLAC or OGG file.");
+  }
+  return tr("L'envoi a échoué, réessayez.", "The upload failed, please try again.");
+}
+
 /** Choix du fichier audio, lecture de sa durée, calcul de l'onde et envoi. */
 export function useAudioUpload(): AudioUpload {
   const { tr } = useI18n();
@@ -70,7 +79,7 @@ export function useAudioUpload(): AudioUpload {
       toast.success(tr("Audio envoyé", "Audio uploaded"));
     } catch (err) {
       console.error(err);
-      toast.error(err instanceof ApiError && err.status === 503 ? err.message : tr("L'envoi a échoué, réessayez.", "The upload failed, please try again."));
+      toast.error(audioErrorMessage(err, tr));
     } finally {
       setUploading(false);
     }

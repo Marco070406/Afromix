@@ -3,6 +3,7 @@ import { updateArtistProfileSchema } from "@/lib/validations/user";
 import { ok, badRequest, unauthorized, forbidden, notFound, serverError } from "@/lib/response";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { refuseInvalidFiles } from "@/services/uploads";
 
 // GET /api/v1/artists/[slug]
 export async function GET(
@@ -81,6 +82,8 @@ export async function PATCH(
   }
 
   try {
+    const refused = await refuseInvalidFiles(parsed.data.avatarUrl, parsed.data.bannerUrl);
+    if (refused) return refused;
     const artist = await updateArtistProfile(targetProfile.id, parsed.data);
     return ok(artist);
   } catch (err) {

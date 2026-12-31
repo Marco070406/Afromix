@@ -12,8 +12,8 @@ import { SUB_GENRES } from "@/app/(frontend)/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { TestClient } from "../helpers/client";
 import { createDj, createListener, createPublishedMix, type TestDj } from "../helpers/factories";
+import { MP3 } from "../helpers/files";
 
-const AUDIO = new Uint8Array([1, 2, 3, 4]);
 const uploadedFile = (key: string) => path.join(process.cwd(), "public", "uploads", key);
 
 async function createDraft(dj: TestDj, extra: Record<string, unknown> = {}) {
@@ -27,7 +27,7 @@ async function sendAudio(dj: TestDj, id: string): Promise<string> {
   const upload = await dj.client.call(requestUpload, { params: { id }, body: { contentType: "audio/mpeg" } });
   expect(upload.status).toBe(201);
   const { key } = upload.data;
-  const sent = await dj.client.call(uploadFile, { query: { key }, body: AUDIO, headers: { "content-type": "audio/mpeg" } });
+  const sent = await dj.client.call(uploadFile, { query: { key }, body: MP3, headers: { "content-type": "audio/mpeg" } });
   expect(sent.status).toBe(200);
   expect((await dj.client.call(confirmAudio, { params: { id }, body: { key, durationSec: 60 } })).status).toBe(200);
   return key;
