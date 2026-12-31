@@ -111,8 +111,6 @@ export async function createTrack(
       bpm: input.bpm,
       key: input.key,
       lyrics: input.lyrics,
-      audioKey: input.audioKey,
-      coverUrl: input.coverUrl,
       durationSec: input.durationSec,
     },
     include: {
@@ -170,9 +168,6 @@ export async function updateTrack(
       ...(input.bpm !== undefined && { bpm: input.bpm }),
       ...(input.key !== undefined && { key: input.key }),
       ...(input.lyrics !== undefined && { lyrics: input.lyrics }),
-      ...(input.audioKey != null && { audioKey: input.audioKey }),
-      ...(input.audioUrl != null && { audioUrl: input.audioUrl }),
-      ...(input.coverUrl != null && { coverUrl: input.coverUrl }),
       ...(input.durationSec != null && { durationSec: input.durationSec }),
       ...(input.status != null && { status: input.status }),
       ...(input.status === "PUBLISHED" && !existing.publishedAt && {

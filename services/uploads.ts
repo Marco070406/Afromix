@@ -5,7 +5,7 @@ import { deleteUnusedFiles } from "@/services/files";
 
 async function refuseFile(url: string): Promise<Response | null> {
   const file = locateStoredFile(url);
-  if (file === "external") return null;
+  if (file === "external") return badRequest("Fichier externe refusé : envoyez le fichier depuis AfroMix.");
   if (file === "invalid") return badRequest("Adresse de fichier invalide.");
 
   const start = await readObjectStart(file.key, SIGNATURE_BYTES);
@@ -25,7 +25,7 @@ async function refuseFile(url: string): Promise<Response | null> {
 /**
  * À appeler avant d'enregistrer l'adresse d'un fichier : le navigateur l'envoie directement au
  * stockage, c'est donc ici que son contenu est vérifié. Renvoie l'erreur à retourner, ou null.
- * Un faux fichier est effacé. Les adresses externes ne sont pas lues.
+ * Un faux fichier est effacé. Une adresse hors de notre stockage est refusée.
  */
 export async function refuseInvalidFiles(...urls: (string | null | undefined)[]): Promise<Response | null> {
   const refusals = await Promise.all(urls.filter((url): url is string => !!url).map(refuseFile));

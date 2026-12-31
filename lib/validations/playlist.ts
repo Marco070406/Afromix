@@ -1,18 +1,18 @@
 import { z } from "zod";
-import { httpUrl } from "@/lib/validations/common";
+import { imageUrl } from "@/lib/validations/common";
 
 export const createPlaylistSchema = z.object({
   title: z.string().min(1).max(100),
   description: z.string().max(500).optional(),
   isPublic: z.boolean().default(true),
-  coverUrl: httpUrl().optional(),
+  coverUrl: imageUrl().optional(),
 });
 
 export const updatePlaylistSchema = z.object({
   title: z.string().min(1).max(100).optional(),
   description: z.string().max(500).optional(),
   isPublic: z.boolean().optional(),
-  coverUrl: httpUrl().optional().or(z.literal("")),
+  coverUrl: imageUrl().optional().or(z.literal("")),
 });
 
 export const addPlaylistItemSchema = z

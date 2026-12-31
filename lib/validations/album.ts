@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MixGenreEnum, ContentStatusEnum } from "./mix";
-import { httpUrl } from "@/lib/validations/common";
+import { imageUrl } from "@/lib/validations/common";
 
 export const createAlbumSchema = z.object({
   title: z.string().min(2).max(100),
@@ -8,7 +8,7 @@ export const createAlbumSchema = z.object({
   genre: MixGenreEnum.default("OTHER"),
   tags: z.array(z.string().max(30)).max(10).default([]),
   releaseDate: z.string().datetime().optional(),
-  coverUrl: httpUrl().optional(),
+  coverUrl: imageUrl().optional(),
 });
 
 export const updateAlbumSchema = z.object({
@@ -17,7 +17,7 @@ export const updateAlbumSchema = z.object({
   genre: MixGenreEnum.optional(),           // pas de default en update
   tags: z.array(z.string().max(30)).max(10).optional(),
   releaseDate: z.string().datetime().optional(),
-  coverUrl: httpUrl().optional(),
+  coverUrl: imageUrl().optional(),
   status: ContentStatusEnum.optional(),
 });
 

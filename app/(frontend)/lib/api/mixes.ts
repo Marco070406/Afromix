@@ -33,8 +33,6 @@ export const mixesApi = {
     genre: string;
     mixType: string;
     tags: string[];
-    audioKey?: string;
-    coverUrl?: string;
     durationSec?: number;
   }) => api.post<MixDetail>("/mixes", data),
 
@@ -45,9 +43,6 @@ export const mixesApi = {
     mixType: string;
     tags: string[];
     status: string;
-    coverUrl: string;
-    audioKey: string;
-    audioUrl: string;
     durationSec: number;
   }>) => api.patch<MixDetail>(`/mixes/${id}`, data),
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MixGenreEnum, ContentStatusEnum, TrackTypeEnum } from "./mix";
-import { httpUrl } from "@/lib/validations/common";
 
+// Audio et pochette n'y figurent pas : seules les routes …/confirm, qui contrôlent le fichier, les enregistrent
 export const createTrackSchema = z.object({
   title: z.string().min(2).max(100),
   description: z.string().max(2000).optional(),
@@ -12,8 +12,6 @@ export const createTrackSchema = z.object({
   bpm: z.number().int().min(1).max(300).optional(),
   key: z.string().max(10).optional(),
   lyrics: z.string().max(10000).optional(),
-  audioKey: z.string().optional(),
-  coverUrl: httpUrl().optional(),
   durationSec: z.number().int().positive().optional(),
 });
 
@@ -27,9 +25,6 @@ export const updateTrackSchema = z.object({
   bpm: z.number().int().min(1).max(300).optional(),
   key: z.string().max(10).optional(),
   lyrics: z.string().max(10000).optional(),
-  audioKey: z.string().optional(),
-  audioUrl: httpUrl().optional(),
-  coverUrl: httpUrl().optional(),
   durationSec: z.number().int().positive().optional(),
   status: ContentStatusEnum.optional(),
 });

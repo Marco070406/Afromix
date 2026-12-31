@@ -4,7 +4,6 @@ import { ok, badRequest, unauthorized, forbidden, notFound, noContent, serverErr
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canViewContent } from "@/lib/auth";
-import { refuseInvalidFiles } from "@/services/uploads";
 
 // GET /api/v1/mixes/[id]  — [id] is the mix slug
 export async function GET(
@@ -53,8 +52,6 @@ export async function PATCH(
   }
 
   try {
-    const refused = await refuseInvalidFiles(parsed.data.audioUrl, parsed.data.coverUrl);
-    if (refused) return refused;
     const mix = await updateMix(id, artistProfile.id, parsed.data);
     return ok(mix);
   } catch (err) {

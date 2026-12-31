@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { httpUrl } from "@/lib/validations/common";
 
 // ─── Shared enums ─────────────────────────────────────────────────────────────
 
@@ -23,14 +22,13 @@ export const TrackTypeEnum = z.enum([
 
 // ─── Mix ──────────────────────────────────────────────────────────────────────
 
+// Audio et pochette n'y figurent pas : seules les routes …/confirm, qui contrôlent le fichier, les enregistrent
 export const createMixSchema = z.object({
   title: z.string().min(2).max(100),
   description: z.string().max(2000).optional(),
   genre: MixGenreEnum.default("OTHER"),
   mixType: MixTypeEnum.default("DJ_MIX"),
   tags: z.array(z.string().max(30)).max(10).default([]),
-  audioKey: z.string().optional(),
-  coverUrl: httpUrl().optional(),
   durationSec: z.number().int().positive().optional(),
 });
 
@@ -40,9 +38,6 @@ export const updateMixSchema = z.object({
   genre: MixGenreEnum.optional(),           // pas de default en update
   mixType: MixTypeEnum.optional(),          // pas de default en update
   tags: z.array(z.string().max(30)).max(10).optional(),
-  audioKey: z.string().optional(),
-  audioUrl: httpUrl().optional(),
-  coverUrl: httpUrl().optional(),
   durationSec: z.number().int().positive().optional(),
   status: ContentStatusEnum.optional(),
 });

@@ -3,7 +3,6 @@ import { updateTrackSchema } from "@/lib/validations/track";
 import { ok, badRequest, unauthorized, forbidden, notFound, noContent, serverError } from "@/lib/response";
 import { canViewContent, getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { refuseInvalidFiles } from "@/services/uploads";
 
 // GET /api/v1/tracks/[id]  — [id] is the slug
 export async function GET(
@@ -46,8 +45,6 @@ export async function PATCH(
   }
 
   try {
-    const refused = await refuseInvalidFiles(parsed.data.audioUrl, parsed.data.coverUrl);
-    if (refused) return refused;
     const track = await updateTrack(
       id,
       artistProfile?.id ?? "",

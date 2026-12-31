@@ -5,7 +5,6 @@ import { ok, created, badRequest, unauthorized, forbidden, serverError } from "@
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import type { NextRequest } from "next/server";
-import { refuseInvalidFiles } from "@/services/uploads";
 
 // GET /api/v1/tracks
 export async function GET(request: NextRequest): Promise<Response> {
@@ -49,8 +48,6 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const refused = await refuseInvalidFiles(parsed.data.coverUrl);
-    if (refused) return refused;
     const track = await createTrack(artistProfile.id, parsed.data);
     return created(track);
   } catch (err) {

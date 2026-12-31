@@ -147,8 +147,6 @@ export async function createMix(
       genre: input.genre,
       mixType: input.mixType,
       tags: input.tags,
-      audioKey: input.audioKey,
-      coverUrl: input.coverUrl,
       durationSec: input.durationSec,
     },
     include: {
@@ -210,9 +208,6 @@ export async function updateMix(
       ...(input.genre != null && { genre: input.genre }),
       ...(input.mixType != null && { mixType: input.mixType }),
       ...(input.tags != null && { tags: input.tags }),
-      ...(input.audioKey != null && { audioKey: input.audioKey }),
-      ...(input.audioUrl != null && { audioUrl: input.audioUrl }),
-      ...(input.coverUrl != null && { coverUrl: input.coverUrl }),
       ...(input.durationSec != null && { durationSec: input.durationSec }),
       ...(input.status != null && { status: input.status }),
       ...(input.status === "PUBLISHED" && !existing.publishedAt && {
