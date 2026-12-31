@@ -152,11 +152,17 @@ function resetPasswordHtml(displayName: string, resetUrl: string): string {
 
 // ─── Send helpers ─────────────────────────────────────────────────────────────
 
+interface Attachment {
+  filename: string;
+  content: Buffer;
+}
+
 async function sendMail(
   to: string,
   subject: string,
   html: string,
-  logContext: string
+  logContext: string,
+  attachments?: Attachment[]
 ): Promise<SendResult> {
   const transporter = getTransporter();
   if (transporter) {
@@ -166,6 +172,7 @@ async function sendMail(
         to,
         subject,
         html,
+        attachments,
       });
       console.log(`[Email] ${logContext} envoyé via SMTP`);
       return { ok: true };
@@ -184,6 +191,7 @@ async function sendMail(
         to,
         subject,
         html,
+        attachments,
       });
 
       if (error) {
@@ -546,6 +554,25 @@ export async function sendBookingResponseEmail(to: string, response: BookingResp
     bookingResponseHtml(response),
     "Booking response email"
   );
+}
+
+// ─── Copie de sauvegarde ──────────────────────────────────
+
+export interface BackupCopy {
+  day: string;
+  rowCount: number;
+  file: Buffer;
+}
+
+/** Envoie la sauvegarde chiffrée. Toujours le même objet : la messagerie regroupe les copies. */
+export async function sendBackupEmail(to: string, { day, rowCount, file }: BackupCopy): Promise<SendResult> {
+  const html = `
+<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#18181b">
+  <p>Sauvegarde de la base AfroMix du ${esc(day)} : ${rowCount} lignes.</p>
+  <p>Le fichier joint est chiffré. Seule votre clé privée (cle-sauvegarde.pem) permet de le lire : ne l'envoyez jamais par e-mail.</p>
+  <p style="color:#71717a;font-size:13px">Gardez les copies 3 mois au plus. Pour trouver les anciennes dans Gmail : subject:"Sauvegarde AfroMix" older_than:3m</p>
+</div>`;
+  return sendMail(to, "Sauvegarde AfroMix", html, "Backup email", [{ filename: `afromix-${day}.bin`, content: file }]);
 }
 
 // ─── Alerte d'erreur ──────────────────────────────────────

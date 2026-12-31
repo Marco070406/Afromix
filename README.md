@@ -49,12 +49,12 @@ Le site tourne sur http://localhost:3000. Sans service d'e-mail, les codes de v�
 
 - **Erreurs** : les erreurs du site en ligne (serveur et navigateur) sont regroupées dans Administration > Erreurs. Une nouvelle erreur du serveur envoie un e-mail à `ERROR_ALERT_EMAIL` ou, sans cette variable, à la boîte `SMTP_USER`. Pour l'essayer en local : `ERROR_TRACKING=1`.
 - **Pannes** : `.github/workflows/surveillance.yml` contrôle le site, la base et la date de la dernière sauvegarde toutes les heures. En cas d'échec, GitHub écrit au propriétaire du dépôt. GitHub coupe ces contrôles après 60 jours sans activité sur le dépôt.
-- **Sauvegardes** : chaque nuit, Vercel appelle `/api/v1/cron/backup`. La base est copiée, chiffrée et rangée dans le dossier `backups/` du stockage ; les 14 dernières sont gardées. Les fichiers audio et les images ne sont pas inclus.
+- **Sauvegardes** : chaque nuit, Vercel appelle `/api/v1/cron/backup`. La base est copiée, chiffrée et rangée dans le dossier `backups/` du stockage ; les 14 dernières sont gardées. Le même fichier chiffré part ensuite en pièce jointe vers la boîte `SMTP_USER` : cette copie reste lisible si Vercel ou Neon est inaccessible. À effacer de la boîte après 3 mois (page Confidentialité). Au-delà de 17 Mo, l'envoi est refusé et signalé dans Administration > Erreurs. Les fichiers audio et les images ne sont pas inclus.
 - **Clé** : `cle-sauvegarde.pem` est le seul moyen de lire les sauvegardes. Elle n'est ni sur GitHub ni sur Vercel : gardez-en une copie hors de l'ordinateur.
 
 Restaurer une sauvegarde :
 
-1. Télécharger le fichier `.bin` depuis le stockage Vercel Blob (dossier `backups/`).
+1. Télécharger le fichier `.bin` depuis le stockage Vercel Blob (dossier `backups/`) ou depuis la boîte du site (objet « Sauvegarde AfroMix »).
 2. Créer une base vide sur Neon, puis y lancer `npx prisma migrate deploy` avec son adresse dans `DATABASE_URL_UNPOOLED`.
 3. Lancer `node scripts/restore-database.mjs <fichier.bin>` avec la même adresse dans `RESTORE_DATABASE_URL`. Une base qui contient déjà des données est refusée.
 4. Vérifier, puis mettre la nouvelle adresse dans les variables de Vercel.

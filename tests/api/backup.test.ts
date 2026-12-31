@@ -1,10 +1,11 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { GET as runBackup } from "@/app/(backend)/api/v1/cron/backup/route";
 import { GET as health } from "@/app/(backend)/api/v1/health/route";
 import { POST as like } from "@/app/(backend)/api/v1/likes/route";
+import { sendBackupEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 import { decryptBackup, restoreBackup } from "@/scripts/restore-database.mjs";
 import { encryptBackup, exportDatabase } from "@/services/monitoring/backup";
@@ -88,5 +89,33 @@ describe("sauvegarde", () => {
     expect(await run()).toEqual({ created: true });
     expect(await prisma.backup.count()).toBe(14);
     expect(fs.existsSync(backupFile(first.key))).toBe(false);
+  });
+});
+
+describe("copie hors de Vercel", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const run = async () => (await new TestClient().call(runBackup)).data;
+
+  test("la boîte du site reçoit exactement le fichier sauvegardé, une fois par jour", async () => {
+    vi.stubEnv("SMTP_USER", "boite@example.test");
+    await prisma.backup.deleteMany();
+    expect(await run()).toEqual({ created: true });
+    expect(await run()).toEqual({ created: false });
+
+    const { key, rowCount } = await prisma.backup.findFirstOrThrow();
+    const copy = { day: new Date().toISOString().slice(0, 10), rowCount, file: fs.readFileSync(backupFile(key)) };
+    expect(vi.mocked(sendBackupEmail).mock.calls).toEqual([["boite@example.test", copy]]);
+  });
+
+  test("un e-mail refusé ou absent n'empêche pas la sauvegarde", async () => {
+    await prisma.backup.deleteMany();
+    expect(await run()).toEqual({ created: true });
+    expect(sendBackupEmail).not.toHaveBeenCalled();
+
+    vi.stubEnv("SMTP_USER", "boite@example.test");
+    vi.mocked(sendBackupEmail).mockResolvedValueOnce({ ok: false, error: "refusé" });
+    await prisma.backup.deleteMany();
+    expect(await run()).toEqual({ created: true });
+    expect(await prisma.backup.count()).toBe(1);
   });
 });

@@ -57,7 +57,7 @@ export default function PrivacyPage() {
             tr("Tout le monde : votre nom affiché, votre photo, votre biographie, vos contenus publiés, vos commentaires et vos playlists publiques.", "Everyone: your display name, photo, biography, published content, comments and public playlists."),
             tr("Le DJ que vous contactez : votre demande de booking et vos coordonnées.", "The DJ you contact: your booking request and contact details."),
             tr("Les administrateurs d'AfroMix, pour gérer le site et les signalements.", "AfroMix administrators, to run the site and handle reports."),
-            tr("Nos prestataires techniques : Vercel (site et fichiers), Neon (base de données), Upstash (mémoire temporaire) et Google (envoi des e-mails).", "Our technical providers: Vercel (site and files), Neon (database), Upstash (temporary storage) and Google (sending emails)."),
+            tr("Nos prestataires techniques : Vercel (site et fichiers), Neon (base de données), Upstash (mémoire temporaire) et Google (envoi des e-mails et copie chiffrée des sauvegardes).", "Our technical providers: Vercel (site and files), Neon (database), Upstash (temporary storage) and Google (sending emails and an encrypted copy of backups)."),
           ],
         },
         {
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
             tr("Vos données restent tant que votre compte existe.", "Your data is kept as long as your account exists."),
             tr("Quand vous supprimez votre compte, votre profil, vos contenus et vos commentaires sont effacés. Les écoutes restent dans les statistiques, sans lien avec vous.", "When you delete your account, your profile, content and comments are erased. Plays remain in the statistics, with no link to you."),
             tr("Une demande de booking acceptée reste chez le DJ, qui en a besoin pour la prestation.", "An accepted booking request stays with the DJ, who needs it for the booking."),
-            tr("Les sauvegardes chiffrées gardent une copie environ 14 jours.", "Encrypted backups keep a copy for about 14 days."),
+            tr("Les sauvegardes chiffrées gardent une copie environ 14 jours. Une deuxième copie chiffrée reste 3 mois au plus dans notre boîte e-mail.", "Encrypted backups keep a copy for about 14 days. A second encrypted copy stays in our mailbox for up to 3 months."),
           ],
         },
         {

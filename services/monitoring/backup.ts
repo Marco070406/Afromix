@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { gzipSync } from "zlib";
 import { BACKUP_PUBLIC_KEY } from "@/lib/backup-public-key";
+import { sendBackupEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 import { deleteObject, uploadObject } from "@/lib/storage";
 
@@ -10,6 +11,8 @@ const KEPT_BACKUPS = 14;
 /** La route est publique : un second appel dans la journée ne refait rien. */
 const MIN_INTERVAL_MS = 20 * 60 * 60 * 1000;
 const LATE_AFTER_MS = 50 * 60 * 60 * 1000;
+/** Gmail refuse au-delà de 25 Mo, et un fichier joint grossit d'environ 37 % pendant l'envoi. */
+const MAX_EMAIL_BYTES = 17 * 1024 * 1024;
 const TRANSACTION_TIMEOUT_MS = 45_000;
 
 export interface BackupContent {
@@ -73,6 +76,20 @@ async function deleteOldBackups(): Promise<void> {
   }
 }
 
+/**
+ * Deuxième copie hors de Vercel, dans la boîte qui expédie les e-mails du site.
+ * Un échec n'annule pas la sauvegarde : il apparaît dans Administration > Erreurs.
+ */
+async function emailCopy(day: string, rowCount: number, file: Buffer): Promise<void> {
+  const mailbox = process.env.SMTP_USER;
+  if (!mailbox) return;
+  if (file.length > MAX_EMAIL_BYTES) {
+    console.error("[sauvegarde] fichier trop gros pour l'e-mail : choisir un autre endroit pour la deuxième copie");
+    return;
+  }
+  await sendBackupEmail(mailbox, { day, rowCount, file });
+}
+
 /** Sauvegarde du jour. Retourne false si une sauvegarde récente existe déjà. */
 export async function runDailyBackup(): Promise<boolean> {
   const last = await lastBackup();
@@ -84,9 +101,9 @@ export async function runDailyBackup(): Promise<boolean> {
   // Nom non devinable : le stockage est public, même si le contenu est chiffré
   const key = `backups/${day}-${crypto.randomBytes(16).toString("hex")}.bin`;
   await uploadObject(key, file, { contentType: "application/octet-stream" });
-  await prisma.backup.create({
-    data: { key, sizeBytes: file.length, rowCount: content.tables.reduce((sum, table) => sum + table.count, 0) },
-  });
+  const rowCount = content.tables.reduce((sum, table) => sum + table.count, 0);
+  await prisma.backup.create({ data: { key, sizeBytes: file.length, rowCount } });
   await deleteOldBackups();
+  await emailCopy(day, rowCount, file);
   return true;
 }

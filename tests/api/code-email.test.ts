@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-const sendMail = vi.hoisted(() => vi.fn(async (_mail: { to: string; subject: string; html: string }) => ({})));
+const sendMail = vi.hoisted(() => vi.fn(async (_mail: { to: string; subject: string; html: string; attachments?: { filename: string; content: Buffer }[] }) => ({})));
 vi.unmock("@/lib/email");
 vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail }) } }));
 
@@ -29,4 +29,13 @@ test("l'e-mail d'inscription garde son texte et échappe le nom", async () => {
   expect(html).toContain("Bienvenue, &lt;b&gt;Awa&lt;/b&gt;");
   expect(html).toContain("654321");
   expect(html).toContain("activer ton compte AfroMix");
+});
+
+test("la sauvegarde part en pièce jointe, sans être modifiée", async () => {
+  const { sendBackupEmail } = await vi.importActual<typeof import("@/lib/email")>("@/lib/email");
+  const file = Buffer.from([0, 255, 10, 13]);
+  expect(await sendBackupEmail("boite@example.test", { day: "2026-12-31", rowCount: 42, file })).toEqual({ ok: true });
+  const mail = sendMail.mock.lastCall![0];
+  expect(mail).toMatchObject({ to: "boite@example.test", subject: "Sauvegarde AfroMix" });
+  expect(mail.attachments).toEqual([{ filename: "afromix-2026-12-31.bin", content: file }]);
 });

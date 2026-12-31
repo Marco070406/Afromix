@@ -38,6 +38,7 @@ vi.mock("@/lib/email", () => {
     sendBookingInquiryEmail: send(),
     sendBookingResponseEmail: send(),
     sendErrorAlertEmail: send(),
+    sendBackupEmail: send(),
   };
 });
 
