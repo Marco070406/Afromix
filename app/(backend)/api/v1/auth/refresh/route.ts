@@ -1,4 +1,4 @@
-import { verifyToken, setAuthCookies, clearAuthCookies } from "@/lib/auth";
+import { verifyToken, setAuthCookies, clearAuthCookies, isCurrentSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ok, unauthorized } from "@/lib/response";
 import { mfaClaim } from "@/services/auth/two-factor";
@@ -23,10 +23,11 @@ export async function POST(): Promise<Response> {
   // Le compte doit toujours exister et ne pas être suspendu (deletedAt)
   const user = await prisma.user.findUnique({
     where: { id: payload.sub },
-    select: { id: true, role: true, deletedAt: true, twoFactor: { select: { enabledAt: true } } },
+    select: { id: true, role: true, passwordHash: true, deletedAt: true, twoFactor: { select: { enabledAt: true } } },
   });
 
-  if (!user || user.deletedAt) {
+  // Mot de passe changé depuis : les autres appareils doivent se reconnecter
+  if (!user || user.deletedAt || !isCurrentSession(payload, user)) {
     await clearAuthCookies();
     return unauthorized();
   }
@@ -34,7 +35,7 @@ export async function POST(): Promise<Response> {
   // Issue new tokens (both access and refresh are rotated)
   // La double vérification reste acquise tant que la méthode et le téléphone n'ont pas changé
   const claim = mfaClaim(user.twoFactor?.enabledAt);
-  await setAuthCookies(user.id, user.role, payload.mfa === claim ? claim : undefined);
+  await setAuthCookies(user, payload.mfa === claim ? claim : undefined);
 
   return ok({ refreshed: true });
 }

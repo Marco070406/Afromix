@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { Button } from "@/app/(frontend)/components/ui/button";
 import { Input } from "@/app/(frontend)/components/ui/input";
-import { safePath } from "@/app/(frontend)/lib/safe-path";
+import { safePath, twoFactorPath } from "@/app/(frontend)/lib/safe-path";
 import { ApiError } from "@/app/(frontend)/lib/api/client";
 import { AuthLink, AuthShell } from "@/app/(frontend)/components/auth/auth-shell";
 import { PasswordInput } from "@/app/(frontend)/components/auth/password-input";
@@ -37,10 +37,10 @@ export default function LoginPage() {
 
   const onSubmit = async (data: FormValues) => {
     try {
-      const { role, twoFactor } = await login(data.email, data.password);
+      const { role, ...step } = await login(data.email, data.password);
       const from = safePath(searchParams.get("from"), role === "ADMIN" ? "/admin" : "/");
-      if (twoFactor) {
-        router.push(`/two-factor?method=${twoFactor}&from=${encodeURIComponent(from)}`);
+      if (step.twoFactor) {
+        router.push(twoFactorPath(step, from));
         return;
       }
       toast.success(tr("Connexion réussie !", "Logged in!"));

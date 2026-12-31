@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { authApi, type MeResponse, type TwoFactorMethod } from "@/app/(frontend)/lib/api/auth";
+import { authApi, type LoginStep, type MeResponse } from "@/app/(frontend)/lib/api/auth";
 
 interface AuthContextValue {
   user: MeResponse | null;
@@ -18,7 +18,7 @@ interface AuthContextValue {
   isArtist: boolean;
   /** Administrateur ayant passé la double vérification ; sinon le serveur refuse ses actions */
   isAdmin: boolean;
-  login: (email: string, password: string) => Promise<{ role: string; twoFactor: TwoFactorMethod | null }>;
+  login: (email: string, password: string) => Promise<{ role: string } & LoginStep>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }

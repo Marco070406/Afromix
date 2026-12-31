@@ -1,5 +1,11 @@
 import { api } from "./client";
 
+/** Résultat d'une connexion : `twoFactor` si un second code est attendu, `codeSent` faux si son e-mail n'est pas parti */
+export interface LoginStep {
+  twoFactor: TwoFactorMethod | null;
+  codeSent: boolean;
+}
+
 /** Second code des administrateurs : reçu par e-mail, ou affiché par leur application */
 export type TwoFactorMethod = "app" | "email";
 
@@ -52,7 +58,7 @@ export const authApi = {
   deleteAccount: (password: string) => api.delete<{ deleted: true }>("/auth/me", { password }),
 
   login: (email: string, password: string) =>
-    api.post<{ userId: string; email: string; role: string; twoFactor: TwoFactorMethod | null }>(
+    api.post<{ userId: string; email: string; role: string } & LoginStep>(
       "/auth/login",
       { email, password }
     ),
@@ -66,7 +72,7 @@ export const authApi = {
 
   /** Valide le code à 6 chiffres reçu par e-mail ; ouvre la session en cas de succès */
   verifyEmail: (email: string, code: string) =>
-    api.post<{ userId: string; role: string; emailVerified: true; twoFactor: TwoFactorMethod | null }>("/auth/verify-email", { email, code }),
+    api.post<{ userId: string; role: string; emailVerified: true } & LoginStep>("/auth/verify-email", { email, code }),
 
   /** Prépare le passage à une application : QR code à scanner, sans effet avant enableTwoFactor */
   setupTwoFactor: (password: string) => api.post<{ secret: string; qrCode: string }>("/auth/mfa/setup", { password }),

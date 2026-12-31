@@ -17,12 +17,16 @@ function TwoFactorContent() {
   const { refresh } = useAuth();
   const method = searchParams.get("method") === "app" ? "app" : "email";
 
+  const description = () => {
+    if (method === "app") return tr("Ouvrez votre application d'authentification et saisissez le code affiché pour AfroMix.", "Open your authenticator app and enter the code shown for AfroMix.");
+    if (searchParams.get("sent") === "0") return tr("L'e-mail avec votre code n'a pas pu partir. Attendez une minute, puis choisissez « Renvoyer le code ».", "We couldn't send your code by email. Wait a minute, then choose “Resend code”.");
+    return tr("Saisissez le code à 6 chiffres envoyé à votre adresse e-mail. Il expire au bout de 10 minutes : pensez à vérifier vos spams.", "Enter the 6-digit code sent to your email. It expires after 10 minutes: check your spam folder.");
+  };
+
   return (
     <AuthShell
       title={tr("Double vérification", "Two-step verification")}
-      description={method === "app"
-        ? tr("Ouvrez votre application d'authentification et saisissez le code affiché pour AfroMix.", "Open your authenticator app and enter the code shown for AfroMix.")
-        : tr("Saisissez le code à 6 chiffres envoyé à votre adresse e-mail. Il expire au bout de 10 minutes : pensez à vérifier vos spams.", "Enter the 6-digit code sent to your email. It expires after 10 minutes: check your spam folder.")}
+      description={description()}
       footer={<AuthLink href="/login">{tr("Retour à la connexion", "Back to login")}</AuthLink>}
     >
       <TwoFactorCodeForm

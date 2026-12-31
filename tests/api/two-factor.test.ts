@@ -9,7 +9,6 @@ import { POST as send } from "@/app/(backend)/api/v1/auth/mfa/send/route";
 import { POST as verify } from "@/app/(backend)/api/v1/auth/mfa/verify/route";
 import { POST as refresh } from "@/app/(backend)/api/v1/auth/refresh/route";
 import { DELETE as deleteMix } from "@/app/(backend)/api/v1/mixes/[id]/route";
-import { signAccessToken } from "@/lib/auth";
 import { sendLoginCodeEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 import { matchTotp, toBase32, totpAt, totpUri } from "@/services/auth/totp";
@@ -128,11 +127,11 @@ describe("code par e-mail", () => {
 });
 
 describe("session d'administrateur sans second code", () => {
-  /** Session ouverte avant la double vérification : jeton valide, sans la marque du second code */
+  /** Compte devenu administrateur pendant sa session : jeton valide, sans la marque du second code */
   const oldSession = async () => {
-    const admin = await createPendingAdmin();
-    admin.client.jar.delete("afromix_mfa");
-    admin.client.jar.set("afromix_access", await signAccessToken({ sub: admin.id, role: "ADMIN" }));
+    const admin = await createListener();
+    await prisma.user.update({ where: { id: admin.id }, data: { role: "ADMIN" } });
+    expect((await admin.client.call(refresh)).status).toBe(200);
     return admin;
   };
 

@@ -35,6 +35,7 @@ export async function POST(request: Request): Promise<Response> {
       email: result.email,
       role: result.role,
       twoFactor: result.twoFactor,
+      codeSent: result.codeSent,
     });
   } catch (err) {
     const e = err as Error & { status?: number };

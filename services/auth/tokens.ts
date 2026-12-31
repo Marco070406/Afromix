@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { JWT_SECRET } from "@/lib/jwt";
 
@@ -50,7 +51,7 @@ type OtpFailure =
   | { ok: false; reason: "expired" | "too_many_attempts" };
 
 export type EmailOtpResult =
-  | { ok: true; userId: string; role: string }
+  | { ok: true; user: SessionUser }
   | OtpFailure
   | { ok: false; reason: "already_verified" | "unknown" };
 
@@ -96,7 +97,7 @@ export async function consumeEmailOtp(userId: string, code: string, purpose: Otp
 export async function verifyEmailOtp(email: string, code: string): Promise<EmailOtpResult> {
   const user = await prisma.user.findUnique({
     where: { email: email.toLowerCase() },
-    select: { id: true, role: true, emailVerified: true, deletedAt: true },
+    select: { id: true, role: true, passwordHash: true, emailVerified: true, deletedAt: true },
   });
   if (!user || user.deletedAt) return { ok: false, reason: "unknown" };
   if (user.emailVerified) return { ok: false, reason: "already_verified" };
@@ -105,7 +106,7 @@ export async function verifyEmailOtp(email: string, code: string): Promise<Email
   if (!result.ok) return result;
 
   await prisma.user.update({ where: { id: user.id }, data: { emailVerified: new Date() } });
-  return { ok: true, userId: user.id, role: user.role };
+  return { ok: true, user };
 }
 
 // ─── Password reset ───────────────────────────────────────────────────────────

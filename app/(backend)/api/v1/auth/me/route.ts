@@ -1,4 +1,4 @@
-import { clearAuthCookies, getSession } from "@/lib/auth";
+import { clearAuthCookies, getSession, isCurrentSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ok, unauthorized, badRequest, forbidden, serverError } from "@/lib/response";
 import { limitOrNull } from "@/lib/redis";
@@ -32,6 +32,7 @@ export async function GET(): Promise<Response> {
       id: true,
       email: true,
       emailVerified: true,
+      passwordHash: true,
       deletedAt: true,
       role: true,
       profile: {
@@ -51,7 +52,7 @@ export async function GET(): Promise<Response> {
     },
   });
 
-  if (!user || user.deletedAt) return unauthorized();
+  if (!user || user.deletedAt || !isCurrentSession(session, user)) return unauthorized();
 
   return ok({
     id: user.id,

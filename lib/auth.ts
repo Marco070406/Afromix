@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { cookies } from "next/headers";
 import { SignJWT } from "jose";
 import { JWT_SECRET, verifyTypedToken, type TokenType } from "@/lib/jwt";
@@ -18,8 +19,29 @@ export interface JwtPayload {
   role: string;
   /** Double vérification passée : voir mfaClaim() dans services/auth/two-factor.ts. Absent sinon. */
   mfa?: number;
+  /** Empreinte du mot de passe à l'ouverture de la session : voir isCurrentSession() */
+  pwd?: string;
   iat?: number;
   exp?: number;
+}
+
+/** Compte dont on ouvre la session */
+export interface SessionUser {
+  id: string;
+  role: string;
+  passwordHash: string | null;
+}
+
+// ─── Mot de passe et sessions ─────────────────────────────────────────────────
+
+/** Change avec le mot de passe, sans rien révéler de son empreinte bcrypt (le jeton est lisible par son porteur). */
+function passwordMark(user: Pick<SessionUser, "id" | "passwordHash">): string {
+  return crypto.createHmac("sha256", JWT_SECRET).update(`session:${user.id}:${user.passwordHash ?? ""}`).digest("base64url");
+}
+
+/** Faux si le mot de passe a changé depuis l'ouverture de la session : l'appareil doit se reconnecter. */
+export function isCurrentSession(session: JwtPayload, user: Pick<SessionUser, "id" | "passwordHash">): boolean {
+  return session.pwd === passwordMark(user);
 }
 
 // ─── JWT helpers ──────────────────────────────────────────────────────────────
@@ -32,8 +54,8 @@ export async function signAccessToken(payload: Omit<JwtPayload, "iat" | "exp">) 
     .sign(JWT_SECRET);
 }
 
-export async function signRefreshToken(userId: string, mfa?: number) {
-  return new SignJWT({ sub: userId, mfa, typ: "refresh" })
+export async function signRefreshToken(payload: Pick<JwtPayload, "sub" | "mfa" | "pwd">) {
+  return new SignJWT({ ...payload, typ: "refresh" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(REFRESH_TOKEN_TTL)
@@ -48,10 +70,11 @@ export async function verifyToken(token: string, type: TokenType = "access"): Pr
 // ─── Cookie helpers ───────────────────────────────────────────────────────────
 
 /** `mfa` : à fournir seulement si la double vérification a été passée. */
-export async function setAuthCookies(userId: string, role: string, mfa?: number) {
+export async function setAuthCookies(user: SessionUser, mfa?: number) {
+  const pwd = passwordMark(user);
   const [accessToken, refreshToken] = await Promise.all([
-    signAccessToken({ sub: userId, role, mfa }),
-    signRefreshToken(userId, mfa),
+    signAccessToken({ sub: user.id, role: user.role, mfa, pwd }),
+    signRefreshToken({ sub: user.id, mfa, pwd }),
   ]);
 
   const cookieStore = await cookies();

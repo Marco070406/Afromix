@@ -1,4 +1,4 @@
-import { getSession, setAuthCookies } from "@/lib/auth";
+import { getSession, isCurrentSession, setAuthCookies } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { clientIp, limitOrNull } from "@/lib/redis";
 import { badRequest, forbidden, ok, serverError, unauthorized } from "@/lib/response";
@@ -24,15 +24,15 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return badRequest("Code invalide");
 
   try {
-    const user = await prisma.user.findUnique({ where: { id: session.sub }, select: { role: true, deletedAt: true } });
-    if (!user || user.deletedAt) return unauthorized();
+    const user = await prisma.user.findUnique({ where: { id: session.sub }, select: { id: true, role: true, passwordHash: true, deletedAt: true } });
+    if (!user || user.deletedAt || !isCurrentSession(session, user)) return unauthorized();
     if (user.role !== "ADMIN") return forbidden();
 
     const enabled = await enableTwoFactor(session.sub, parsed.data.code);
     if (!enabled) return badRequest("Code invalide");
 
     await writeAuditLog(session.sub, "ENABLE_TWO_FACTOR", "USER", session.sub, undefined, clientIp(request.headers));
-    await setAuthCookies(session.sub, user.role, mfaClaim(enabled.enabledAt));
+    await setAuthCookies(user, mfaClaim(enabled.enabledAt));
     return ok({ recoveryCodes: enabled.recoveryCodes });
   } catch (error) {
     console.error("[POST /api/v1/auth/mfa/enable]", error);

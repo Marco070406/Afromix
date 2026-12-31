@@ -22,7 +22,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return badRequest("Code invalide");
 
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, deletedAt: true } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, passwordHash: true, deletedAt: true } });
     if (!user || user.deletedAt) return unauthorized();
 
     if (user.role !== "ADMIN") return forbidden();
@@ -34,7 +34,7 @@ export async function POST(request: Request): Promise<Response> {
     if (factor === "recovery") {
       await writeAuditLog(userId, "USE_RECOVERY_CODE", "USER", userId, undefined, clientIp(request.headers));
     }
-    await setAuthCookies(userId, user.role, claim);
+    await setAuthCookies(user, claim);
     await clearPendingMfaCookie();
     return ok({ verified: true });
   } catch (error) {

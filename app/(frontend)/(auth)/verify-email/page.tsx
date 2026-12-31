@@ -12,6 +12,7 @@ import { AuthLink, AuthShell } from "@/app/(frontend)/components/auth/auth-shell
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { cn } from "@/app/(frontend)/lib/utils";
+import { twoFactorPath } from "@/app/(frontend)/lib/safe-path";
 
 const CODE_LENGTH = 6;
 const RESEND_COOLDOWN_S = 60;
@@ -46,7 +47,7 @@ function VerifyEmailContent() {
     try {
       const { data } = await authApi.verifyEmail(email, code);
       if (data.twoFactor) {
-        router.push(`/two-factor?method=${data.twoFactor}`);
+        router.push(twoFactorPath(data, "/admin"));
         return;
       }
       await refresh();
