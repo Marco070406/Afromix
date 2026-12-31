@@ -10,6 +10,7 @@ import {
 import { useStoredValue } from "@/app/(frontend)/hooks/use-stored-value";
 import { AfromixLogo, AfromixSymbol } from "@/app/(frontend)/components/brand/afromix-logo";
 import { InstallAppButton } from "@/app/(frontend)/components/pwa/install-app-button";
+import { LegalLinks } from "@/app/(frontend)/components/legal/legal-links";
 import { cn } from "@/app/(frontend)/lib/utils";
 import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { useI18n, type TranslationKey } from "@/app/(frontend)/providers/i18n-provider";
@@ -243,6 +244,8 @@ export function Sidebar() {
             </div>
           )
         )}
+
+        {!isCollapsed && <LegalLinks className="px-1" />}
       </div>
     </aside>
   );

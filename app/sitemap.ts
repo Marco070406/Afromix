@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { activeArtist, publicContent } from "@/lib/selectors";
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://afromix.vercel.app";
-const STATIC_PAGES = ["", "/explore", "/trending", "/charts", "/artists", "/events", "/terms"];
+const STATIC_PAGES = ["", "/explore", "/trending", "/charts", "/artists", "/events", "/legal", "/terms", "/privacy", "/copyright"];
 
 // Régénéré au plus une fois par heure
 export const revalidate = 3600;

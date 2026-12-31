@@ -119,7 +119,9 @@ export default function RegisterPage() {
         <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">{tr("Créer mon compte", "Create my account")}</Button>
         <p className="text-sm text-muted">
           {tr("En créant un compte, vous acceptez nos", "By creating an account, you agree to our")}{" "}
-          <Link href="/terms" className="text-white underline decoration-line-strong underline-offset-4 hover:decoration-brand">{tr("conditions générales", "terms of service")}</Link>.
+          <Link href="/terms" className="text-white underline decoration-line-strong underline-offset-4 hover:decoration-brand">{tr("conditions générales", "terms of service")}</Link>.{" "}
+          {tr("L'usage de vos données est expliqué sur la page", "How we use your data is explained on the")}{" "}
+          <Link href="/privacy" className="text-white underline decoration-line-strong underline-offset-4 hover:decoration-brand">{tr("confidentialité", "privacy page")}</Link>.
         </p>
       </form>
     </AuthShell>

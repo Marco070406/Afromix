@@ -30,6 +30,7 @@ import { InstallAppButton } from "@/app/(frontend)/components/pwa/install-app-bu
 import { SearchBar } from "@/app/(frontend)/components/layout/search-bar";
 import { NotificationBellPopover } from "@/app/(frontend)/components/notifications/notification-bell-popover";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
+import { LegalLinks } from "@/app/(frontend)/components/legal/legal-links";
 import { cn } from "@/app/(frontend)/lib/utils";
 
 // ---------------------------------------------------------------------------
@@ -443,6 +444,7 @@ export function Header() {
                 </button>
               </div>
             </div>
+            <LegalLinks className="px-3" onNavigate={() => setMobileMenuOpen(false)} />
           </div>
         </>
       )}
