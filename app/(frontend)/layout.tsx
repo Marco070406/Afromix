@@ -65,7 +65,8 @@ export default function FrontendLayout({ children }: { children: React.ReactNode
             {/* Main content + player stacked vertically */}
             <div className="flex flex-col flex-1 min-w-0 min-h-0 h-full">
               <Header />
-              <main id="contenu" tabIndex={-1} className="outline-none flex-1 min-h-0 overflow-y-auto overflow-x-hidden min-w-0 pb-[calc(var(--bottom-nav-h)+var(--player-h)+1rem)]">
+              {/* « relative » : sans lui, les textes masqués (sr-only) des pages allongent le document et ajoutent un défilement vide */}
+              <main id="contenu" tabIndex={-1} className="relative outline-none flex-1 min-h-0 overflow-y-auto overflow-x-hidden min-w-0 pb-[calc(var(--bottom-nav-h)+var(--player-h)+1rem)]">
                 {children}
               </main>
 
