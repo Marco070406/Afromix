@@ -10,6 +10,7 @@ import { useAuth } from "@/app/(frontend)/providers/auth-provider";
 import { useI18n } from "@/app/(frontend)/providers/i18n-provider";
 import { toast } from "sonner";
 import { Button } from "@/app/(frontend)/components/ui/button";
+import { DateField } from "@/app/(frontend)/components/ui/date-field";
 import { Input } from "@/app/(frontend)/components/ui/input";
 import { Modal } from "@/app/(frontend)/components/ui/modal";
 import { Select } from "@/app/(frontend)/components/ui/select";
@@ -227,8 +228,8 @@ export function CreateEventModal({ isOpen, onClose }: CreateEventModalProps) {
           placeholder={tr("ex. Nuit Amapiano", "e.g. Amapiano Night")}
         />
         <div className="grid gap-5 sm:grid-cols-2">
-          <Input type="datetime-local" label={tr("Début", "Starts")} required value={startAt} onChange={(e) => setStartAt(e.target.value)} />
-          <Input type="datetime-local" label={tr("Fin (facultatif)", "Ends (optional)")} value={endAt} onChange={(e) => setEndAt(e.target.value)} />
+          <DateField label={tr("Début", "Starts")} required defaultTime="22:00" value={startAt} onChange={setStartAt} />
+          <DateField label={tr("Fin (facultatif)", "Ends (optional)")} defaultTime="04:00" min={startAt.split("T")[0] || undefined} value={endAt} onChange={setEndAt} />
         </div>
         <div className="grid gap-5 sm:grid-cols-3">
           <Input label={tr("Salle", "Venue")} value={venue} onChange={(e) => setVenue(e.target.value)} placeholder={tr("ex. Palais des Congrès", "e.g. Palais des Congrès")} />

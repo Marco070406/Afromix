@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Avatar } from "@/app/(frontend)/components/ui/avatar";
 import { Button } from "@/app/(frontend)/components/ui/button";
 import { Chip } from "@/app/(frontend)/components/ui/chip";
+import { DateField } from "@/app/(frontend)/components/ui/date-field";
 import { Input } from "@/app/(frontend)/components/ui/input";
 import { Modal } from "@/app/(frontend)/components/ui/modal";
 import { Textarea } from "@/app/(frontend)/components/ui/textarea";
@@ -143,7 +144,7 @@ export function BookingInquiryModal({
           </div>
         </fieldset>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Input type="date" label={tr("Date de l'événement", "Event date")} value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+          <DateField label={tr("Date de l'événement", "Event date")} value={eventDate} onChange={setEventDate} />
           <Input label={tr("Ville ou lieu", "City or venue")} value={eventCity} onChange={(e) => setEventCity(e.target.value)} placeholder={tr("ex. Abidjan", "e.g. Abidjan")} />
         </div>
         <Input
