@@ -11,7 +11,12 @@ import { PrismaNeon } from "@prisma/adapter-neon";
 
 dotenv.config({ path: ".env.local", quiet: true });
 
-const email = (process.env.ADMIN_EMAIL ?? "admin@afromix.io").toLowerCase();
+const email = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
+// Pas d'adresse par défaut : les codes de connexion partent dans cette boîte
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  console.error("ADMIN_EMAIL requis : l'adresse e-mail d'une boîte que vous consultez.");
+  process.exit(1);
+}
 const password = process.env.ADMIN_PASSWORD ?? "";
 
 const strong = password.length >= 14 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password);
